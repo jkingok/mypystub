@@ -18,7 +18,7 @@ from typing import Any, cast
 
 import toga
 
-from . import hooks, logfile, ui
+from . import datafolder, hooks, logfile, ui
 
 log = logging.getLogger(__name__)
 
@@ -36,8 +36,28 @@ class MyApp(toga.App):
         :type user_documents_dir: Path | None
         :param kwargs: Additional keyword arguments for Toga App initialization.
         """
-        self.user_documents_dir = user_documents_dir or Path("~/Documents").expanduser()
         super().__init__(**kwargs)
+        self._documents_override = user_documents_dir
+
+    def prepare_folders(self) -> None:
+        """Make the data folder and its link, and start the log (#351).
+
+        The List's folder is the app's data folder on every platform, linked
+        to the older Documents where that differs; the log lives in the app's
+        logs folder. This runs in :meth:`startup`, not in ``__init__``: on
+        Android, Toga's paths ask the Activity, which doesn't exist until
+        startup. The few lines logged before this point are discarded.
+        """
+        data = Path(self.paths.data)
+        data.mkdir(parents=True, exist_ok=True)
+        datafolder.ensure_link(
+            data, datafolder.legacy_root(sys.platform, data, Path.home())
+        )
+        self.user_documents_dir = self._documents_override or data
+        logs = Path(self.paths.logs)
+        logs.mkdir(parents=True, exist_ok=True)
+        if logfile.current() is None:  # startup runs again for a new Activity
+            logfile.install(logs / "app_runtime.log")
 
     @staticmethod
     def startup_into(app: toga.App, fresh: bool = False) -> None:
@@ -190,6 +210,7 @@ class MyApp(toga.App):
 
         :returns: Result of :meth:`startup_into`.
         """
+        self.prepare_folders()
         MyApp.startup_into(self, True)
 
 
@@ -214,51 +235,15 @@ def bootstrap_application() -> Any:
     """
     Bootstraps the application environment on device launch.
 
-    Sets up stdout/stderr logging in `~/Documents/app_runtime.log`, exports
-    `SSL_CERT_FILE` for certifi's CA bundle, and returns a :class:`MyApp`
-    instance.
+    Exports `SSL_CERT_FILE` for certifi's CA bundle and returns a
+    :class:`MyApp` instance; its startup makes the folders and the log.
 
     :returns: The application instance.
     :rtype: toga.App
     """
 
-    # This is equivalent to the toga.App.app.paths.data on many platforms
-    if sys.platform == "android":
-        user_documents_dir = Path(
-            "."
-        )  # Default to current directory on Android as a fallback
-
-        from com.chaquo.python import Python
-
-        context = Python.getPlatform().getApplication()
-
-        if context is not None:
-            # external_files_dir = context.getExternalFilesDir("Documents")
-            # if external_files_dir is not None:
-            files_dir = context.getFilesDir()
-            user_documents_dir = Path(files_dir.getAbsolutePath())
-    else:
-        user_documents_dir = Path("~/Documents").expanduser()
-    user_documents_dir.mkdir(parents=True, exist_ok=True)
-
-    log_path = user_documents_dir / "app_runtime.log"
-
-    logfile.install(log_path)
-
     export_ssl_cert_bundle()
-
-    readme = user_documents_dir / "README"
-    if not readme.exists():
-        try:
-            readme.write_text(
-                "This folder is used for logging by this app"
-                " and you may place Python scripts, projects or zipapps here."
-            )
-        except OSError as e:
-            log.warning(f"Failed to write placeholder: {e}")
-
-    log.debug(f"creating MyApp with user_documents_dir: {user_documents_dir}")
-    return MyApp(user_documents_dir)
+    return MyApp()
 
 
 def activity_was_recreated(app: toga.App) -> bool:
@@ -291,6 +276,9 @@ def main() -> toga.App | None:
     elif activity_was_recreated(a):
         # Build the UI again, for the new Activity, as a first launch does
         log.warning("Android recreated the Activity: building the UI again")
+        # The folders and log are checked again, as on a first start: both are
+        # idempotent, so an existing link and log are kept as they are (#358)
+        cast(MyApp, a).prepare_folders()
         for old in list(a.windows):  # Android allows only one window; the old
             a.windows.discard(old)  # one belongs to the Activity that was destroyed
         # Startup has run once: a window made now would build menus through a

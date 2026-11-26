@@ -33,6 +33,7 @@ def fake_app(listener_native: object | None) -> Any:
         windows=Windows({"old window"}),
         commands=types.SimpleNamespace(on_change=lambda: None),
         loop=types.SimpleNamespace(call_soon=lambda fn: created.append("cascade")),
+        prepare_folders=lambda: created.append("folders"),
         created=created,
     )
 
@@ -70,7 +71,8 @@ def test_main_builds_the_ui_again_for_a_new_activity(
     existing = fake_app(object())
     monkeypatch.setattr(toga.App, "app", existing, raising=False)
     assert app_module.main() is None
-    assert existing.created == ["create"]  # not the cascade into the old window
+    # The folders are checked again first (idempotent), then the UI is built
+    assert existing.created == ["folders", "create"]  # not the old window
     assert not existing.windows  # Android allows only one window
     assert existing.commands.on_change is None  # startup sets it again
 

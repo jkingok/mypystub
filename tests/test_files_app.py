@@ -25,6 +25,7 @@ def test_off_ios_the_system_file_browser_is_used(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """On the desktop the folder opens in whatever shows folders."""
+    monkeypatch.setattr(files_app.sys, "platform", "linux")
     opened: list[str] = []
     monkeypatch.setattr(
         files_app.webbrowser, "open", lambda url: opened.append(url) or True
@@ -37,5 +38,6 @@ def test_a_failure_to_open_is_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """False comes back, for the caller to say so."""
+    monkeypatch.setattr(files_app.sys, "platform", "linux")
     monkeypatch.setattr(files_app.webbrowser, "open", lambda url: False)
     assert files_app.open_in_files(tmp_path) is False

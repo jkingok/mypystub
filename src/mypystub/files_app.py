@@ -18,6 +18,7 @@ The URL is built here, free of Toga, so it can be unit tested on desktop.
 from __future__ import annotations
 
 import logging
+import subprocess
 import sys
 import webbrowser
 from collections.abc import Callable
@@ -105,4 +106,7 @@ def open_in_files(folder: Path) -> bool:
         url = NSURL.URLWithString_(files_url(folder))
         shared_application().openURL_options_completionHandler_(url, {}, None)
         return True
+    if sys.platform == "darwin":
+        # Finder shows a folder given to `open`; explicit, rather than a browser
+        return subprocess.run(["open", str(folder)], check=False).returncode == 0
     return bool(webbrowser.open(folder.as_uri()))

@@ -21,6 +21,7 @@ The list opens on two categories:
 
 - **Examples**: sample prototypes built into the app.
 - **Documents**: your own scripts and projects. On iPhone and iPad they're in the *On My* (iPhone/iPad) section of *Files* under *MyPyStub*; on Android, under *MyPyStub* in the system Files browser and file pickers (Setup's **Open Documents in Files** opens it there).
+- **Linked Documents (Android and Mac).** The Documents category is the app's data folder. Where your files were before this version (the app's files on Android, your Documents folder on a Mac), a `Documents` folder links to them, so they're still listed, and nothing was moved. On a Mac, scripts that use the data folder can reach all of your Documents, so keep that in mind.
 
 Each row is named from what the item says about itself where it can: a project's `display_name` or Briefcase app name, a zipapp's package name, or a web app's own name; otherwise its file name. Rows are sorted by the name shown. Two rows with the same name also show what tells their files apart, such as *App (v1)* and *App (v2)* for `app_v1.py` and `app_v2.py`. The window is titled *Launcher*, or, on the Script tab, with the name of the last script run.
 

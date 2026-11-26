@@ -9,8 +9,10 @@ import ast
 import configparser
 import email
 import logging
+import os
 import platform
 import re
+import sys
 import tomllib
 import zipfile
 from collections.abc import Iterable, Iterator, Mapping
@@ -21,7 +23,7 @@ from typing import Any
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
-from . import versions, webapps
+from . import datafolder, versions, webapps
 from .piplike import parse_aliases
 from .titles import clean_title, distinguishing_parts
 
@@ -361,8 +363,11 @@ def folder_counts(folder: Path) -> dict[str, int] | None:
         children = list(folder.iterdir())
     except OSError:
         return None
+    hidden = datafolder.hidden_in_link(sys.platform, folder)  # #358
     for child in children:
         if child.name.startswith(".") or child.name == versions.BACKUPS:
+            continue
+        if child.name in hidden:
             continue
         if child.is_dir():
             if (child / "pyproject.toml").exists():
@@ -422,7 +427,9 @@ def scan_folder(item: Path) -> dict[str, Any]:
 
 
 def scan_all_prototypes(
-    base_dir: Path, icon_cache: Path | None = None
+    base_dir: Path,
+    icon_cache: Path | None = None,
+    skip: frozenset[str] = frozenset(),
 ) -> Iterable[Mapping[str, Any]]:
     """List the prototypes and sub-folders directly inside ``base_dir``.
 
@@ -441,8 +448,11 @@ def scan_all_prototypes(
 
     for item in sorted(base_dir.iterdir(), key=lambda x: x.name.lower()):
         # Skip hidden files/folders (like .DS_Store or system bits), and the
-        # backups of pasted things, which Setup lists (#182)
+        # backups of pasted things, which Setup lists (#182); and `skip`, the
+        # names the List hides in this folder (#351)
         if item.name.startswith(".") or item.name == versions.BACKUPS:
+            continue
+        if item.name in skip:
             continue
 
         try:
@@ -504,14 +514,28 @@ def _file_stem(row: Mapping[str, Any]) -> str:
     return path.stem if path.is_file() else path.name
 
 
-def relative_folder(base_dir: Path, folder: Path) -> Path:
+def relative_folder(
+    base_dir: Path, folder: Path, links: frozenset[str] = frozenset()
+) -> Path:
     """Return ``folder`` relative to ``base_dir``, refusing to leave ``base_dir``.
 
     Used for launcher navigation so ``..`` and symlinks cannot escape the
-    prototype root.
+    prototype root. The exception is `links`: names of symbolic links directly
+    in ``base_dir`` that may be followed (the data folder's ``Documents``,
+    #351). Below such a link the path is kept as written, through the link,
+    as long as it stays inside the folder the link points to.
     """
     base = base_dir.resolve()
     target = folder.resolve()
-    if not target.is_relative_to(base):
+    if target.is_relative_to(base):
+        return target.relative_to(base)
+    written = Path(os.path.normpath(folder))
+    if not written.is_relative_to(os.path.normpath(base_dir)):
         return Path()
-    return target.relative_to(base)
+    relative = written.relative_to(os.path.normpath(base_dir))
+    if not relative.parts or relative.parts[0] not in links:
+        return Path()
+    link = base_dir / relative.parts[0]
+    if not link.is_symlink() or not target.is_relative_to(link.resolve()):
+        return Path()
+    return relative
