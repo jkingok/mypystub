@@ -65,7 +65,7 @@ def test_paths_are_not_read_before_startup() -> None:
     assert "paths" not in {
         node.attr for node in ast.walk(init) if isinstance(node, ast.Attribute)
     }
-    startup = textwrap.dedent(inspect.getsource(app.MyApp.startup))
+    startup = textwrap.dedent(inspect.getsource(app.MyApp.finish_startup))
     assert startup.index("self.prepare_folders()") < startup.index(
         "MyApp.startup_into("
     )

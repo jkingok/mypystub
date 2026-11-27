@@ -23,7 +23,6 @@ imported only on their platform.
 from __future__ import annotations
 
 import sys
-import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -95,6 +94,8 @@ def reveal(path: Path) -> bool:
             return False
         return sys.platform == "win32" or done.returncode == 0
     if sys.platform.startswith(DESKTOPS):
+        import webbrowser  # not at the top: it imports iOS's support on iOS only
+
         return bool(webbrowser.open(path.parent.as_uri()))
     return False
 

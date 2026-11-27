@@ -1,6 +1,6 @@
 #!/usr/bin/env uv run
 # /// script
-# requires-python = ">=3.6"
+# requires-python = ">=3.10"
 # dependencies = [
 #   "pillow",
 # ]
@@ -21,6 +21,11 @@ SPLASH_BACKGROUND_COLOR = "#7F7F7F"
 
 # iOS Squircle Safe Area Padding (0.20 = 20% margin around inner symbol)
 IOS_PADDING_PERCENT = 0.20
+
+# The launch screen's image. Briefcase takes iOS's from the icon's 640, 1280
+# and 1920 sizes, and Android's from its square 320 to 1280 sizes, so Android's
+# are rendered as the iOS icon is: padded, on the splash colour.
+ANDROID_SPLASH_SIZES = [320, 480, 640, 960, 1280]
 
 # --- SIZES & REQUIREMENTS ---
 IOS_SIZES = [20, 29, 40, 58, 60, 76, 80, 87, 120, 152, 167, 180, 640, 1024, 1280, 1920]
@@ -89,6 +94,17 @@ def render_icon_canvas(
     return canvas
 
 
+def render_splash(img: Image.Image, size: int) -> Image.Image:
+    """The launch screen's image: the icon as iOS shows it, padded on the colour."""
+    return render_icon_canvas(
+        img,
+        target_size=size,
+        bg_hex=SPLASH_BACKGROUND_COLOR,
+        padding_pct=IOS_PADDING_PERCENT,
+        opaque=True,
+    )
+
+
 def generate_all_icons():
     if not SRC_ICON.exists():
         print(f"Error: Source image '{SRC_ICON}' not found.")
@@ -120,6 +136,16 @@ def generate_all_icons():
             out_path = ios_dir / f"icon-{size}.png"
             ios_icon.save(out_path, format="PNG")
             print(f"  Saved: {out_path} ({size}x{size}px)")
+
+        # --- 1b. ANDROID'S SPLASH (iOS's launch screen image) ---
+        print("\n--- 1b. Generating Android's Splash ---")
+        android_dir = OUTPUT_DIR / "android"
+        android_dir.mkdir(parents=True, exist_ok=True)
+        for size in ANDROID_SPLASH_SIZES:
+            splash = render_splash(img, size)
+            out_path = android_dir / f"icon-square-{size}.png"
+            splash.save(out_path, format="PNG")
+            print(f"  Saved: {out_path}")
 
         # --- 2. DESKTOP PNGs (Transparent + Centered Aspect Ratio) ---
         print("\n--- 2. Generating Desktop PNGs ---")

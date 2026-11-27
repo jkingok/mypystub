@@ -78,9 +78,7 @@ def test_explorer_selects_the_file(
 def test_linux_opens_the_folder(monkeypatch: pytest.MonkeyPatch, report: Path) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     opened: list[str] = []
-    monkeypatch.setattr(
-        share.webbrowser, "open", lambda url: opened.append(url) or True
-    )
+    monkeypatch.setattr("webbrowser.open", lambda url: opened.append(url) or True)
     assert share.share_file(report) is True
     assert opened == [report.parent.as_uri()]
 

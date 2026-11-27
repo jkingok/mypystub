@@ -66,10 +66,11 @@ class MyApp(toga.App):
 
         :param app: Toga application instance.
         :type app: toga.App
-        :param fresh: True if creating the MainWindow for the first time.
+        :param fresh: True for the launch's first build, into the empty window
+            (a window is made only if there isn't one).
         :type fresh: bool
         """
-        if fresh:
+        if app.main_window is None:
             app.main_window = toga.MainWindow(title=app.formal_name)
         mw = app.main_window
         assert isinstance(mw, toga.MainWindow)
@@ -161,7 +162,7 @@ class MyApp(toga.App):
             cast(Any, app).proto = p
 
             t = p.title or app.formal_name
-            if mw.content:
+            if mw.content and not fresh:  # fresh: the window is still empty
                 if not hasattr(mw, "content_stack"):
                     cast(Any, mw).content_stack = []
                 getattr(mw, "content_stack", []).append((mw.title, mw.content))
@@ -205,13 +206,41 @@ class MyApp(toga.App):
             mw.content = c
 
     def startup(self) -> None:
-        """
-        Standard Toga application startup callback. Initializes main window and UI content.
+        """Show an empty window, then build the launcher in it (:meth:`finish_startup`).
 
-        :returns: Result of :meth:`startup_into`.
+        Only what can't fail runs here; Toga calls it, and an error from it
+        would end the app before anything is on screen.
         """
-        self.prepare_folders()
-        MyApp.startup_into(self, True)
+        window = toga.MainWindow(title=self.formal_name)
+        # An empty window, as the launcher's will look, so nothing jumps
+        window.content = toga.Box()
+        self.main_window = window
+        window.show()
+        # The rest can fail: it runs once the window is up, and a failure is
+        # shown in it instead of ending the app with nothing on screen
+        self.loop.call_soon(self.finish_startup)
+
+    def finish_startup(self) -> None:
+        """Make the folders and build the launcher in the empty window."""
+        try:
+            self.prepare_folders()
+            MyApp.startup_into(self, True)
+        except Exception:  # noqa: BLE001  (shown, not raised: there's no one to catch it)
+            report = traceback.format_exc()
+            # Logging reaches stderr (logcat, the console) if the log isn't set up
+            log.error(f"MyPyStub couldn't start:\n{report}")
+            cast(toga.Window, self.main_window).content = startup_failure(report)
+
+
+def startup_failure(report: str) -> toga.Widget:
+    """What the window shows when the launcher couldn't be built: the traceback."""
+    return toga.Column(
+        flex=1,
+        children=[
+            toga.Label("MyPyStub couldn't start.", margin=8),
+            toga.MultilineTextInput(value=report, readonly=True, flex=1),
+        ],
+    )
 
 
 def export_ssl_cert_bundle() -> None:
