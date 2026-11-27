@@ -1,9 +1,12 @@
+import logging
 import shutil
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Self
 
 import tomlkit  # Pure-Python style-preserving library
 from toga.paths import Paths
+from tomlkit.exceptions import TOMLKitError
 from tomlkit.toml_document import TOMLDocument
 
 from mypystub.run_settings import (
@@ -14,6 +17,8 @@ from mypystub.run_settings import (
     usable_env,
     with_unset,
 )
+
+log = logging.getLogger(__name__)
 
 DEFAULTS_NAME = "config.toml"
 CONFIG_NAME = "launcher.toml"
@@ -50,10 +55,27 @@ class Settings:
         self._initialized = True
 
     def _load(self) -> TOMLDocument:
+        """Read launcher.toml; if it doesn't parse, move it aside and use defaults.
+
+        Most likely the file is from a much older (or newer) version. It isn't
+        deleted, so it can be looked at: it becomes ``launcher.toml.broken-…``,
+        and a fresh copy of the defaults takes its place (#358).
+        """
         if not self.config_file.exists():
             shutil.copy(self.config_defaults, self.config_file)
-        with open(self.config_file, "r", encoding="utf-8") as f:
-            return tomlkit.load(f)
+        try:
+            with open(self.config_file, "r", encoding="utf-8") as f:
+                return tomlkit.load(f)
+        except (TOMLKitError, ValueError, UnicodeDecodeError) as error:
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            broken = self.config_file.with_name(
+                f"{self.config_file.name}.broken-{stamp}"
+            )
+            self.config_file.replace(broken)
+            shutil.copy(self.config_defaults, self.config_file)
+            log.warning(f"Settings didn't parse ({error}); the defaults are in use")
+            with open(self.config_file, "r", encoding="utf-8") as f:
+                return tomlkit.load(f)
 
     def _save(self) -> None:
         self.config_file.write_text(tomlkit.dumps(self.config_doc))

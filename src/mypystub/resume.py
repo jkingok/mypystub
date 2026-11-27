@@ -21,6 +21,7 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path, PurePosixPath
 
 SCHEMA = 1
+
 FILE_NAME = "resume.json"
 
 
@@ -51,31 +52,40 @@ def state_path(folder: Path) -> Path:
 def load(path: Path, version: str) -> Resume | None:
     """The saved state, or None if there is none that applies to this version.
 
-    None for a missing or unreadable file, another schema, another app version,
-    or fields of the wrong type. `version` is the running app's.
+    Resume is a convenience that only works within one version, so anything
+    that isn't usable (unreadable, unparseable, another schema or version, or
+    fields of the wrong type) is deleted, not kept. A missing file is None.
+    `version` is the running app's.
     """
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
     except (OSError, ValueError):
-        return None
+        return discard(path)
     if not isinstance(raw, dict) or raw.get("schema") != SCHEMA:
-        return None
+        return discard(path)
     if not version or raw.get("version") != version:
-        return None
+        return discard(path)
     known = {f.name: f for f in fields(Resume)}
     values: dict[str, object] = {}
     for name, value in raw.items():
         field = known.get(name)
         if field is None:
-            continue  # "schema", or something a later app added
+            continue  # "schema", "version", or something a later app added
         optional = "None" in str(field.type)
         if not isinstance(value, str) and not (optional and value is None):
-            return None
+            return discard(path)
         values[name] = value
     try:
         return Resume(**values)  # type: ignore[arg-type]
     except TypeError:
-        return None
+        return discard(path)
+
+
+def discard(path: Path) -> None:
+    """Delete a saved state that can't be used. Nothing is kept or reported."""
+    Path(path).unlink(missing_ok=True)
 
 
 def save(path: Path, state: Resume) -> bool:
