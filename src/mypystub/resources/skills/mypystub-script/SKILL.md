@@ -1,0 +1,1 @@
+../../../../../skills/mypystub-script/SKILL.md

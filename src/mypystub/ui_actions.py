@@ -163,9 +163,18 @@ class ActionsMixin(PasteMixin):
     async def handle_new_from_ai(
         self, widget: toga.Widget | None = None, **kwargs: Any
     ) -> None:
-        """Ask for what the thing should do, then copy a prompt for an agent (#364)."""
+        """Ask what the thing should do, then copy a prompt for an agent (#364).
+
+        What it should do is optional: without it, the agent asks. The skill
+        goes in the prompt itself for an assistant that can't read the web,
+        when the app has its own copy.
+        """
         self.ai_request = toga.MultilineTextInput(
             placeholder="For example: a tip calculator with a slider", flex=1
+        )
+        self.ai_include_skill = toga.Switch(
+            "Put the skill in the prompt",
+            enabled=ai_prompt.bundled_skill() is not None,
         )
         self.push_screen(
             "New from AI",
@@ -173,11 +182,14 @@ class ActionsMixin(PasteMixin):
                 margin=8,
                 children=[
                     toga.Row(children=[toga.Button("Back", on_press=self.cancel_new)]),
-                    toga.Label("What should it do?"),
-                    self.ai_request,
+                    toga.Label("What should it do? (optional)"),
+                    # In a row, as the Name field is, so it fills the width too
+                    toga.Row(flex=1, children=[self.ai_request]),
+                    self.ai_include_skill,
                     toga.Label(
-                        "Copy the prompt, give it to an AI assistant, and paste its "
-                        "reply with Paste."
+                        "Turn it on for an AI that can't read the web.\n"
+                        "Copy the prompt, give it to an AI assistant,\n"
+                        "and paste its reply with Paste."
                     ),
                     toga.Button(
                         "Copy prompt", on_press=self.copy_ai_prompt, margin=(8, 0)
@@ -192,10 +204,9 @@ class ActionsMixin(PasteMixin):
     ) -> None:
         """Copy the prompt for what was typed, so an agent can make it."""
         request = str(self.ai_request.value) if self.ai_request is not None else ""
-        if not request.strip():
-            await self.info("Say what it should do first.", "New from AI")
-            return
-        if not clipboard.write_text(ai_prompt.build_prompt(request)):
+        include = self.ai_include_skill is not None and self.ai_include_skill.value
+        skill = ai_prompt.bundled_skill() if include else None
+        if not clipboard.write_text(ai_prompt.build_prompt(request, skill)):
             await self.error("Couldn't copy the prompt.", "New from AI")
             return
         await self.info(
