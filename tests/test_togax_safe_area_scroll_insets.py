@@ -43,3 +43,21 @@ def test_new_insets_turn_it_off_on_ios(monkeypatch: pytest.MonkeyPatch) -> None:
     box.set_insets(Insets(64, 0, 0, 0))  # unchanged: nothing more to do
     monkeypatch.undo()
     assert seen == [[text]]
+
+
+def test_the_first_reading_turns_it_off_though_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A box laid out before its first reading reads all zero, as it started.
+
+    set_insets has nothing to change then, but UIKit must still be stopped
+    adjusting its lists, or the launcher's list sits a bar's height down.
+    """
+    seen: list[list[toga.Widget]] = []
+    monkeypatch.setattr(SafeArea, "_native_no_adjustment", staticmethod(seen.append))
+    text = toga.MultilineTextInput(flex=1)
+    box = SafeColumn(children=[toga.Label("Title"), text])
+    monkeypatch.setattr(toga.App, "app", None)  # no loop: applied at once
+    box._first_reading()
+    box._first_reading()  # only the first
+    assert seen == [[text]]

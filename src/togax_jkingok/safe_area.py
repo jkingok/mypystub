@@ -254,6 +254,7 @@ class SafeArea(toga.Box):
         self._observer: Any = None  # the native object watching the box
         self._box_observer: Any = None  # iOS: a second one, for the box's size
         self._last_size: tuple[float, float] | None = None  # iOS: see native_changed
+        self._read_once = False  # iOS: see _first_reading
         # Squeezed text views' own top and bottom padding, by id, to put back
         self._paddings: dict[int, tuple[float, float]] = {}
         layout = {name: kwargs.pop(name) for name in CONTENT_LAYOUT if name in kwargs}
@@ -501,8 +502,27 @@ class SafeArea(toga.Box):
         )
         insets = insets_for(safe, height, clear, self.keyboard)
         keyboard_up = self.keyboard and height > 0 and height - clear > safe.bottom + 1
+        self._first_reading()
         self._schedule(insets, keyboard_up)
         self._read_again_if_resized(frame)
+
+    def _first_reading(self) -> None:
+        """On the first reading, stop UIKit adjusting the box's lists.
+
+        set_insets does this, but only runs when the insets change, and a box
+        laid out before its first reading reads all zero, as it started. Done
+        on the app's loop, not inside UIKit's layout pass.
+        """
+        if self._read_once:
+            return
+        self._read_once = True
+        app = toga.App.app
+        loop = getattr(app, "loop", None) if app is not None else None
+        views = scrolling_widgets(self.content)
+        if loop is None:
+            self._native_no_adjustment(views)
+        else:
+            loop.call_soon(self._native_no_adjustment, views)
 
     def _read_again_if_resized(self, frame: tuple[float, ...]) -> None:
         """After a change of size (a rotation), read once more a moment later.
