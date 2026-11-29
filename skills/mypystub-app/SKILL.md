@@ -46,10 +46,13 @@ Pick one; they can't be mixed in one screen.
      `app.py` shows how. It is plain Toga, so the app needs no MyPyStub API.
 3. **Web-based ("Positron"):** the UI is HTML, CSS and JavaScript in a
    `toga.WebView` that takes over the window as in 2. Give the page with
-   `WebView.set_content(root_url, html)`, or serve the files with a small
-   server (`http.server` on `127.0.0.1`, port 0, on a daemon thread) and set
-   the WebView's `url` to it: a WebView shows only `http://` and `https://`
-   URLs, never `file://`.
+   `webview.set_content("http://localhost/", html)` (the WebView's constructor
+   takes `content=` too), or serve the files with a small server
+   (`http.server` on `127.0.0.1`, port 0, on a daemon thread) and set the
+   WebView's `url` to it: a WebView shows only `http://` and `https://` URLs,
+   never `file://`. `load_html`, `set_html` and `load_string` don't exist.
+   A page with no Python behind it can be a single standalone `.html` file
+   instead; MyPyStub shows that as a web page.
 
 ## What the code may use
 
