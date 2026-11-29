@@ -78,3 +78,7 @@ logs/
 
 # Written before each build by scripts/build_info.py
 src/mypystub/resources/build_info.json
+
+# The project template's icons, if generate_icons.py is run in it (its own
+# gitignore is stored without the dot; see new_items.DOTFILES)
+/src/mypystub/resources/templates/project/assets/icons/

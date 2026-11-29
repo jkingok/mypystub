@@ -25,6 +25,12 @@ one out as a one-line file holding its target's path, which would break the
 template; :func:`template_problems` finds those, and New refuses to use a
 damaged template.
 
+Both are read through :mod:`importlib.resources`, not as paths. On Android,
+Chaquopy keeps the app's ``.py`` files inside the APK and extracts only the
+other files, so ``script.py`` and the project's Python files aren't on disk.
+The APK also leaves out the project's ``.gitignore``, so the template stores it
+as ``gitignore`` and New adds the dot (:data:`DOTFILES`).
+
 Dependencies aren't asked for: the templates carry TODO comments saying where
 they go, since MyPyStub has no editor for them.
 
@@ -34,15 +40,18 @@ Kept free of Toga imports so it can be unit tested on desktop.
 from __future__ import annotations
 
 import re
-import shutil
+from importlib import resources
+from importlib.resources.abc import Traversable
 from pathlib import Path
 
 from . import template_links
 from .paste_import import unique_path
 
 TEMPLATES = Path(__file__).resolve().parent / "resources" / "templates"
-SCRIPT_TEMPLATE = TEMPLATES / "script.py"
 PROJECT_TEMPLATE = TEMPLATES / "project"
+SKIPPED_NAMES = frozenset({"__pycache__", ".DS_Store"})
+# Stored without the dot, which the Android build leaves out of the APK
+DOTFILES = {"gitignore": ".gitignore"}
 TEXT_SUFFIXES = (".py", ".toml", ".md", ".txt", ".cfg", ".java")
 BUNDLE = re.compile(r"[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)+")
 
@@ -56,6 +65,23 @@ class TemplateProblem(Exception):
 
 
 SHARED_PACKAGE = "au.id.jking.mypystub"  # in the files the template links to
+
+
+def template_source() -> Traversable:
+    """The bundled templates, readable on every platform, Android included."""
+    return resources.files("mypystub") / "resources" / "templates"
+
+
+def copy_template(source: Traversable, dest: Path) -> None:
+    """Copy `source` into `dest`, without caches; links become real files."""
+    dest.mkdir(parents=True)
+    for child in source.iterdir():
+        if child.name in SKIPPED_NAMES or child.name.endswith(".pyc"):
+            continue
+        if child.is_dir():
+            copy_template(child, dest / child.name)
+        else:
+            (dest / child.name).write_bytes(child.read_bytes())
 
 
 def template_problems(root: Path | None = None) -> list[str]:
@@ -106,7 +132,7 @@ def create_script(folder: Path, typed: str, description: str = "") -> Path:
     target = unique_path(folder, f"{name}.py")
     about = one_line(description) or "One line about what it does (shown in the list)."
     text = _replace_all(
-        SCRIPT_TEMPLATE.read_text(encoding="utf-8"),
+        (template_source() / "script.py").read_text(encoding="utf-8"),
         [
             ("Script Template description", f"{title}: {about}"),
             ("Script Template", title),
@@ -147,12 +173,10 @@ def create_project(
         ("App Template", title),
     ]
     # Links are followed: the project gets real copies of the files they share
-    shutil.copytree(
-        PROJECT_TEMPLATE,
-        target,
-        symlinks=False,
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"),
-    )
+    copy_template(template_source() / "project", target)
+    for stored, name in DOTFILES.items():
+        if (target / stored).exists():
+            (target / stored).rename(target / name)
     # Paths first, deepest first, so renaming a folder can't strand its files
     for path in sorted(target.rglob("*"), key=lambda p: len(p.parts), reverse=True):
         if "app_template" in path.name:
