@@ -13,7 +13,9 @@ from typing import Any
 
 import toga
 
-from . import folders, new_items
+from togax_jkingok import clipboard
+
+from . import ai_prompt, folders, new_items
 from .errors import guarded
 from .ui_paste import PasteMixin
 
@@ -148,10 +150,57 @@ class ActionsMixin(PasteMixin):
                             toga.Button(
                                 "Project", on_press=self.create_new_project, flex=1
                             ),
+                            toga.Button(
+                                "From AI", on_press=self.handle_new_from_ai, flex=1
+                            ),
                         ]
                     ),
                 ],
             ),
+        )
+
+    @guarded
+    async def handle_new_from_ai(
+        self, widget: toga.Widget | None = None, **kwargs: Any
+    ) -> None:
+        """Ask for what the thing should do, then copy a prompt for an agent (#364)."""
+        self.ai_request = toga.MultilineTextInput(
+            placeholder="For example: a tip calculator with a slider", flex=1
+        )
+        self.push_screen(
+            "New from AI",
+            toga.Column(
+                margin=8,
+                children=[
+                    toga.Row(children=[toga.Button("Back", on_press=self.cancel_new)]),
+                    toga.Label("What should it do?"),
+                    self.ai_request,
+                    toga.Label(
+                        "Copy the prompt, give it to an AI assistant, and paste its "
+                        "reply with Paste."
+                    ),
+                    toga.Button(
+                        "Copy prompt", on_press=self.copy_ai_prompt, margin=(8, 0)
+                    ),
+                ],
+            ),
+        )
+
+    @guarded
+    async def copy_ai_prompt(
+        self, widget: toga.Widget | None = None, **kwargs: Any
+    ) -> None:
+        """Copy the prompt for what was typed, so an agent can make it."""
+        request = str(self.ai_request.value) if self.ai_request is not None else ""
+        if not request.strip():
+            await self.info("Say what it should do first.", "New from AI")
+            return
+        if not clipboard.write_text(ai_prompt.build_prompt(request)):
+            await self.error("Couldn't copy the prompt.", "New from AI")
+            return
+        await self.info(
+            "Copied. Give it to an AI assistant, then paste its reply with Paste.",
+            "New from AI",
         )
 
     @guarded

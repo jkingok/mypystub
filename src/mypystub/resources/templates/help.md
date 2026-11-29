@@ -73,6 +73,7 @@ Nothing is checked online until you tap a button.
 **New**, on the List tab's row of buttons, starts something in the folder you're browsing (in Documents). Type a name, then choose:
 
 - **Script**: one file with a short docstring (its description in the list), an empty dependencies block to add packages to, and a `main()`. It also runs with plain `python`.
+- **From AI**: describe what it should do. It copies a prompt for an AI assistant, which reads the MyPyStub script skill and replies with a page or a script. Paste the reply with **Paste**.
 - **Project**: a full Briefcase app. Copy the folder to a computer and `briefcase dev`, `briefcase run iOS` or `briefcase run android` build it as it is. Its `app.py` has a `main()` of the same shape as a script's, so a script grows into a project by moving its body there.
   - In MyPyStub, the project's `main()` takes over the window with a **Back** button that returns to the launcher.
   - As an app of its own, its `bootstrap.py` does what MyPyStub does for it: a window with what it prints and a **Restart** button, a log (`app_runtime.log` in its Documents, emptied at each start) and the same Documents folder and permissions as MyPyStub. The Back button is hidden there, as there's nothing to go back to; the output view comes back only on an error, or if the app finishes without showing anything.
