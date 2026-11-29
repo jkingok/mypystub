@@ -13,6 +13,8 @@
 # Uncomment the line if you want fastlane to automatically update itself
 update_fastlane
 
+require 'json'
+require 'tmpdir'
 require_relative 'app_config'
 
 # Fetch app_identifier from Appfile
@@ -24,9 +26,22 @@ def ipa_name
   "#{AppConfig::APP_NAME}.ipa"
 end
 
-# Constructs the complete path where gym/build_app outputs the .ipa file
-def ipa_path
-  File.join("build", AppConfig::BRIEFCASE_SLUG, "iOS", "Xcode", ipa_name)
+# The physical iPhone or iPad to install on: the `device` option, IOS_DEVICE, or
+# the first paired one devicectl can reach (by cable or over the network)
+def ios_device(options)
+  chosen = options[:device] || ENV["IOS_DEVICE"]
+  return chosen unless chosen.to_s.empty?
+
+  json = File.join(Dir.tmpdir, "mypystub-devices.json")
+  sh("xcrun", "devicectl", "list", "devices", "--json-output", json, log: false)
+  devices = JSON.parse(File.read(json, encoding: "UTF-8")).dig("result", "devices") || []
+  device = devices.find do |d|
+    d.dig("hardwareProperties", "reality") == "physical" &&
+      d.dig("connectionProperties", "pairingState") == "paired"
+  end
+  UI.user_error!("No paired iPhone or iPad: connect one and trust this Mac, or pair it in Xcode (Window › Devices and Simulators)") unless device
+  UI.message("Installing on #{device.dig('deviceProperties', 'name')}")
+  device.dig("hardwareProperties", "udid")
 end
 
 # Constructs path: build/<briefcase_slug>/iOS/Xcode/<app_name>.xcodeproj
@@ -263,7 +278,8 @@ end
 
 # Pin pyproject.toml's git requirements (Toga) to their current commit for this
 # build, so pip reuses the wheels it built before instead of cloning Toga again
-# for each package. Lanes that stamp the version restore pyproject.toml after.
+# for each package. Lanes that stamp the version restore pyproject.toml and
+# uv.lock after.
 private_lane :pin_git_requirements do
   sh("uv --directory .. run scripts/pin_git_requirements.py")
 end
@@ -375,8 +391,10 @@ private_lane :update_xcode do
     pin_git_requirements
     ios_bootstrap
   ensure
-    # Keep the working tree clean: the stamp only needs to reach the build
-    sh("git -C .. checkout -- pyproject.toml")
+    # Keep the working tree clean: the stamp and pins only need to reach the
+    # build. uv.lock follows pyproject.toml when uv runs; a release committed
+    # both, with its version, before building (collect_changes)
+    sh("git -C .. checkout -- pyproject.toml uv.lock")
   end
 
   #unlock_keychain(
@@ -411,7 +429,11 @@ private_lane :update_xcode do
   lane_context[:XCODE_SCHEME] = AppConfig::APP_NAME
 end
 
-private_lane :build_xcode do
+# Archives and exports the .ipa. `export_method` is "app-store" (the default,
+# for TestFlight) or "development" (signed for the team's own devices, which is
+# the only kind that installs directly on a phone).
+private_lane :build_xcode do |options|
+  export_method = (options || {})[:export_method] || "app-store"
   update_xcode
 
   xcode_project = lane_context[:XCODE_PROJECT]
@@ -422,14 +444,14 @@ private_lane :build_xcode do
     #app_store_connect_api_key: api_key,
     project: xcode_project,
     scheme: xcode_scheme,
-    export_method: "app-store",
+    export_method: export_method,
     output_directory: "./build/output",
     output_name: ipa_name,
     clean: true,
     export_options: {
       compileBitcode: false,
       signingStyle: "automatic",
-      uploadSymbols: true
+      uploadSymbols: export_method == "app-store"
     },
     export_team_id: ENV["APP_STORE_TEAM_ID"],
     xcargs: "-allowProvisioningUpdates",
@@ -518,7 +540,7 @@ private_lane :android_build do
     sh("uvx --python 3.15 --directory .. briefcase build android --no-input")
     sh("uvx --python 3.15 --directory .. briefcase package android -p apk --no-input -C build=#{lane_context[:BUILD_NUMBER]}")
   ensure
-    sh("git -C .. checkout -- pyproject.toml")
+    sh("git -C .. checkout -- pyproject.toml uv.lock")
   end
 
   apk = Dir.glob(File.join("..", "dist", "*.apk"))
@@ -570,17 +592,19 @@ platform :ios do
     update_xcode
   end
 
-  desc "Build Briefcase iOS app (.xcodeproj) and deploy to local devices"
-  lane :local do
+  desc "Build a development-signed app and install it on a paired iPhone or iPad (by cable or over the network), then start it: no upload, tag or commit. device:<udid> (or IOS_DEVICE) picks one; see `xcrun devicectl list devices`"
+  lane :local do |options|
     # 1. Unlock Keychain on CI / Self-Hosted Runner
     setup_ci if is_ci
 
-    build_xcode
+    # Only a development-signed build installs directly; an App Store one
+    # fails provisioning (#345)
+    build_xcode(export_method: "development")
 
-    install_on_device(
-      #device_id:
-      ipa: ipa_path
-    )
+    device = ios_device(options)
+    sh("xcrun", "devicectl", "device", "install", "app", "--device", device,
+       lane_context[SharedValues::IPA_OUTPUT_PATH])
+    sh("xcrun", "devicectl", "device", "process", "launch", "--device", device, bundle_id)
   end
 
   desc "Build the iOS app and upload to TestFlight only: no notes commit, tag, mirror or release"
