@@ -1,5 +1,8 @@
 """Static web apps: a folder with an ``index.html``, or a single ``.html`` file.
 
+Only a folder is served (see ui_web): its page loads the files beside it. A
+single page is given to the WebView as it is.
+
 The server is adapted from Toga's ``positron-static`` template (BeeWare,
 BSD-3-Clause, ``toga_positron/static/templates/app.py.tmpl``): a threaded
 ``http.server`` on 127.0.0.1 with an OS-chosen port, serving a base directory
@@ -13,6 +16,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from typing import Any
+from urllib.parse import quote, unquote
 
 from . import web_meta
 from .titles import clean_title
@@ -25,7 +29,9 @@ class HTTPHandler(SimpleHTTPRequestHandler):
     """Serve files from the server's ``base_path`` (as positron-static does)."""
 
     def translate_path(self, path: str) -> str:
-        path = path.split("?", 1)[0].split("#", 1)[0]
+        # Percent-decoded, as SimpleHTTPRequestHandler's own does: a space
+        # in a file name arrives as %20 (#372)
+        path = unquote(path.split("?", 1)[0].split("#", 1)[0])
         base: Path = self.server.base_path  # type: ignore[attr-defined]
         target = (base / path.lstrip("/")).resolve()
         if not target.is_relative_to(base.resolve()):
@@ -58,7 +64,7 @@ class StaticServer:
     def url(self) -> str:
         """Where the app's page is."""
         host, port = self._httpd.socket.getsockname()[:2]
-        return f"http://{host}:{port}/{self.page}"
+        return f"http://{host}:{port}/{quote(self.page)}"
 
     def start(self) -> str:
         """Start serving; returns the URL of the page."""

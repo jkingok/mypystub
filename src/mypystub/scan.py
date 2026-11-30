@@ -490,7 +490,8 @@ def distinct_titles(rows: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
 
     Titles can come from metadata now (#235), so two items may claim the same
     one. Only the part of the file names they don't share is added (see
-    ``titles.distinguishing_parts``). Rows are then sorted by the title shown,
+    ``titles.distinguishing_parts``), unless that part is the title itself, as
+    for ``Game.py`` and ``Game.html``. Rows are then sorted by the title shown,
     which is what the eye goes by. Settings are keyed by path, never by title.
     """
     groups: dict[str, list[int]] = {}
@@ -502,7 +503,11 @@ def distinct_titles(rows: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
             continue
         stems = [_file_stem(rows[i]) for i in indexes]
         for i, part in zip(indexes, distinguishing_parts(stems), strict=True):
-            distinct[i] = {**rows[i], "title": f"{rows[i].get('title')} ({part})"}
+            title = str(rows[i].get("title"))
+            # Nothing to add when it would only repeat the title: the same name
+            # as a script and a page differ by their icons (#372)
+            if part.casefold() != title.casefold():
+                distinct[i] = {**rows[i], "title": f"{title} ({part})"}
     return sorted(distinct, key=lambda r: str(r.get("title")).casefold())
 
 

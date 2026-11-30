@@ -72,7 +72,8 @@ def test_duplicate_scripts_drop_their_suffix(tmp_path: Path) -> None:
         (tmp_path / f"{name}.py").write_text(
             "# /// script\n# [tool.stub_launcher]\n# display_name = 'Tool'\n# ///\n"
         )
-    assert titles(tmp_path) == ["Tool (old)", "Tool (tool)"]
+    # "tool" would only repeat the title, so that one keeps it plain (#372)
+    assert titles(tmp_path) == ["Tool", "Tool (old)"]
 
 
 @pytest.mark.parametrize(
