@@ -1,5 +1,21 @@
 # What's New
 
+## 2026.11.30.1 (2026-11-30)
+
+### New
+
+- The Documents category now shows the app's data folder on every platform. On Android and macOS a Documents folder inside it links to the folder your files were in before, so they stay listed without being moved. Open Documents in Files opens the folder in Finder on a Mac. The log is in the app's logs folder.
+- New has a From AI option: it copies a prompt, for an AI assistant, that points at the MyPyStub script skill and includes what you want. Paste the reply with Paste.
+- New › From AI: the request box fills the screen, the request is optional (the assistant then asks), and **Put the skill in the prompt** includes the skill itself for an assistant that can't read the web.
+
+### Fixed
+
+- If the app can't start, it now shows what went wrong instead of closing. Android's launch screen now shows the app's icon, as iOS's does.
+- Saved state that can't be used no longer stops start-up: an unusable resume file is deleted, and a launcher.toml that doesn't parse is moved aside and the defaults are used.
+- On Android, New › Script no longer fails with "No such file or directory", and New › Project makes a complete project, with its Python files and its .gitignore.
+- On iOS, the list on the List tab no longer sits a bar's height below its buttons.
+- A single web page opens directly, and its JavaScript console (output, warnings and errors, with where they happened) shows in the Script tab, or the Experimental Console. A web page with a space in its name opens, and a script and a page with the same name no longer show it twice ("Game (Game)").
+
 ## 2026.11.26.1 (2026-11-26)
 
 ### New
