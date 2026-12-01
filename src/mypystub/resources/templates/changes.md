@@ -1,10 +1,11 @@
 # What's New
 
-## 2026.12.1.1 (2026-12-01)
+## 2026.12.1.2 (2026-12-01)
 
 ### New
 
 - Builds Android with a locally built Chaquopy to get newer Python patch releases temporarily.
+- On Android 13 and later, Back now shows the right predictive back animation: a peek at the previous screen inside the app, or at the home screen when Back would leave it. New projects get the same.
 
 ## 2026.11.30.1 (2026-11-30)
 
