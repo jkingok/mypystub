@@ -233,6 +233,11 @@ def main(argv: list[str] | None = None) -> None:
     before = apks(dist)
     with pinned(ROOT / "pyproject.toml"):
         briefcase(python, "create", "android", "gradle", "--no-input", *options)
+        # With CHAQUOPY_MAVEN set, use a locally built Chaquopy (a newer Python
+        # patch release); otherwise this does nothing
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "patch_chaquopy.py")], check=True
+        )
         briefcase(python, "package", "android", "-p", "apk", "--no-input", *options)
 
     # Rename it, so builds with different Pythons don't share or replace a name

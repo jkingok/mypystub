@@ -97,6 +97,48 @@ Check the signature, then install it on a connected phone or emulator, or send t
 
 Installing over an app that was signed with a different key fails with a signature mismatch; uninstall it first (this deletes its data).
 
+### A newer Python patch release on Android (local Chaquopy)
+
+Android's Python comes from Chaquopy, and each Chaquopy release fixes the patch release of each minor version (Chaquopy 17.2.0 has 3.15.0), so a newer CPython patch release only arrives with a new Chaquopy (#273). To try one sooner, build Chaquopy yourself and point a build at it. **This is for testing on a device only:** the upload lanes refuse to run while `CHAQUOPY_MAVEN` is set, and `fastlane android local` or `scripts/build_android.py` are the ways to use it.
+
+1. **Tools (macOS):** `brew install wget` (Chaquopy's `build.sh` uses it) and `brew install --cask zulu@11`. Chaquopy's Gradle 7.0.2 needs a Java newer than 8 (the plugin uses Java 9+ APIs) and older than 17, so use 11 for the Chaquopy build only:
+
+   ```bash
+   export JAVA_HOME=$(/usr/libexec/java_home -v 11)
+   ```
+
+2. **Android SDK:** Briefcase's SDK (`~/Library/Caches/org.beeware.briefcase/tools/android_sdk`) works, but Chaquopy expects `cmdline-tools/latest`. Add a `latest` symlink to the version Briefcase installed there, and point `ANDROID_HOME` at the SDK.
+
+3. **Checkout:** clone Chaquopy and check out **the tag of the plugin version Briefcase uses** (Briefcase's Android template pins it, `17.2.0` today), not `HEAD`, which may already be a newer, unreleased version. In `product/buildSrc/src/main/java/com/chaquo/python/internal/Common.java`, change the minor version's entry in `PYTHON_VERSIONS`, for example `"3.15.0"` to `"3.15.2"`.
+
+4. **mimalloc patch:** for 3.14 and 3.15, take the `mimalloc` patch out of `target/python/build.sh`, as its TODO says, until CPython releases that include the fix (it's going into the next 3.14, 3.15 and 3.16 releases).
+
+5. **Python target**, one version at a time, with that Python provided by uv (`build-and-package.sh` needs `pythonX.Y` on PATH):
+
+   ```bash
+   uv run --python 3.15 --directory target python/build-and-package.sh 3.15
+   ```
+
+6. **Gradle plugin only** (the runtime is unchanged by a patch release, and `runtime:publish` wants every Python version installed), again with uv providing the Python it needs:
+
+   ```bash
+   uv run --python 3.15 --directory product ./gradlew gradle:publish
+   ```
+
+   Both land in the checkout's `maven/` folder.
+
+7. **Build MyPyStub with it:** set `CHAQUOPY_MAVEN` to that folder. After `briefcase create`, `scripts/patch_chaquopy.py` puts it first in the generated Gradle project's repositories, so Gradle takes the local plugin and target before Maven Central's (it stops if the plugin version Briefcase asks for isn't there). Then build as usual:
+
+   ```bash
+   export CHAQUOPY_MAVEN=~/Documents/chaquopy/maven
+   ```
+
+   ```bash
+   bundle exec fastlane android local
+   ```
+
+   Check in the app's REPL: `import sys; print(sys.version)`. Unset `CHAQUOPY_MAVEN` before releasing.
+
 ## Releasing to TestFlight
 
 Builds are shipped by hand from a clone on a Mac with Xcode, Ruby, and Bundler. The `Continuous Delivery to TestFlight` workflow only runs `fastlane ios share` and is manual; on a Mac it costs no CI minutes.
