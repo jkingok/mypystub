@@ -78,8 +78,6 @@ def test_linked_modules_import_only_what_a_project_has(path: Path) -> None:
 @pytest.mark.parametrize("path", LINKED, ids=lambda p: p.name)
 def test_shared_docstrings_dont_speak_of_the_launcher(path: Path) -> None:
     """A project's own users read these; MyPyStub is named, not 'the launcher'."""
-    if path.name == "android_back.py":
-        pytest.skip("shared before #309; its own wording")
     tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef)):

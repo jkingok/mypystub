@@ -169,6 +169,8 @@ class PrototypeBase:
         self.back_actions: list[Callable[[], Any]] = []
         # The tabs in the order they were shown, for Back (see BackMixin)
         self.tab_history: list[str] = []
+        self._back_pending = False  # an update of Android's Back is due
+        self._back_watched: list[Any] | None = None  # the stack it follows
         # Toga's swipe actions are the same for every row (#59): swipe left
         # for Info, swipe right for Setup. The mixins that own them set the
         # handlers, as on_select belongs to running and the swipes to Info/Setup.
@@ -373,6 +375,9 @@ class PrototypeBase:
     def remember(self) -> None:
         """Save where the user is (see ResumeMixin); does nothing in the base."""
 
+    def update_back(self) -> None:
+        """What is showing changed (see BackMixin); does nothing in the base."""
+
     @property
     def resume_path(self) -> Path:
         """Where the resume state is kept (#188): beside launcher.toml.
@@ -527,6 +532,7 @@ class PrototypeBase:
     def reload_menu(
         self, widget: toga.DetailedList | toga.Selection, **kwargs: Any
     ) -> None:
+        self.update_back()  # the list's level may have changed
         # 0. At the top, the list is the categories themselves
         if self.category is None:
             self.script_list.data = [
@@ -634,6 +640,9 @@ class PrototypeBase:
         if not isinstance(stack, runner.ObservableStack):
             stack = runner.ObservableStack(stack or [])
             mw.content_stack = stack  # pyright: ignore[reportAttributeAccessIssue]
+        if self._back_watched is not stack:  # screens and takeovers move Back
+            self._back_watched = stack
+            stack.add_listener(lambda depth: self.update_back())
         stack.window = mw
         return stack
 

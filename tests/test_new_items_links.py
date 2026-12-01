@@ -17,10 +17,6 @@ SHARED = {
     "android/java/app_template/android/AppDocumentsProvider.java": (
         "assets/android/java/au/id/jking/mypystub/AppDocumentsProvider.java"
     ),
-    "android/java/app_template/android/PyBackCallback.java": (
-        "assets/android/java/au/id/jking/mypystub/PyBackCallback.java"
-    ),
-    "src/app_template/android_back.py": "src/mypystub/android_back.py",
     "src/app_template/hooks.py": "src/mypystub/hooks.py",
     "src/app_template/logfile.py": "src/mypystub/logfile.py",
     "src/app_template/run_status.py": "src/mypystub/run_status.py",
@@ -45,11 +41,9 @@ def test_this_checkout_has_no_template_problems() -> None:
 def test_a_new_project_has_real_files_with_its_own_package(tmp_path: Path) -> None:
     project = new_items.create_project(tmp_path, "Weather Now")
     assert not [p for p in project.rglob("*") if p.is_symlink()]
-    java = project / "android/java/weather_now/android/PyBackCallback.java"
-    back = (project / "src/weather_now/android_back.py").read_text()
+    java = project / "android/java/weather_now/android/AppDocumentsProvider.java"
     assert java.read_text().startswith("package weather_now.android;")
-    assert '"weather_now.android.PyBackCallback"' in back
-    assert new_items.SHARED_PACKAGE not in back
+    assert new_items.SHARED_PACKAGE not in java.read_text()
 
 
 @pytest.fixture

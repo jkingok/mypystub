@@ -17,7 +17,7 @@ both working. The full rules are in the skill,
 
 Shared with MyPyStub and replaced when the project is updated:
 `src/app_template/bootstrap.py`, `__main__.py`, `hooks.py`, `script_tab.py`,
-`run_status.py`, `logfile.py`, `android_back.py`, `android/java/`,
+`run_status.py`, `logfile.py`, `android/java/`,
 `generate_icons.py` and `.claude/skills/`.
 
 ## Commands

@@ -19,6 +19,7 @@ from typing import Any, cast
 import toga
 
 from . import datafolder, hooks, logfile, ui
+from .ui_back import register_android_back
 
 log = logging.getLogger(__name__)
 
@@ -272,6 +273,8 @@ def bootstrap_application() -> Any:
     """
 
     export_ssl_cert_bundle()
+    if sys.platform == "android":
+        register_android_back()  # before the app, so Toga makes ours
     return MyApp()
 
 

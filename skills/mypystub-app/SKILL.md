@@ -98,8 +98,7 @@ to `__file__`.
 They're shared with MyPyStub, and updating the project replaces them:
 
 - `src/<package>/bootstrap.py` and `src/<package>/__main__.py`
-- `src/<package>/hooks.py`, `script_tab.py`, `run_status.py`, `logfile.py`
-  and `android_back.py`
+- `src/<package>/hooks.py`, `script_tab.py`, `run_status.py` and `logfile.py`
 - `android/java/` and `generate_icons.py`
 - this skill, `.claude/skills/mypystub-app/SKILL.md`
 

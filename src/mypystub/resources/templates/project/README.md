@@ -8,11 +8,11 @@ App Template description
   and `getpass()` are answered, a log in the app's Documents, a **Restart**
   button, and Android's Back. In MyPyStub the launcher does all that instead,
   so the bootstrap only calls `app.main()`.
-- `hooks.py`, `script_tab.py`, `run_status.py`, `logfile.py` and
-  `android_back.py` are MyPyStub's own modules, shared with every project.
+- `hooks.py`, `script_tab.py`, `run_status.py` and `logfile.py` are
+  MyPyStub's own modules, shared with every project.
   Don't edit them: updating the project replaces them.
-- `android/java/` holds the two Java classes Android needs: the documents
-  provider (Documents in the Files app) and Back.
+- `android/java/` holds the Java class Android needs: the documents
+  provider (Documents in the Files app).
 - `assets/src_icon.png` is the icon; replace it with your own (a large square
   PNG).
 

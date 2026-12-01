@@ -390,9 +390,7 @@ build_gradle_dependencies = [
 # directory is added here. app/ sits five levels below the repo root in
 # build/mypystub/android/gradle/.
 build_gradle_extra_content="""
-// Java classes extended in Python: Toga's WebView client. (Android's Back uses
-// the PyBackCallback Java class instead: OnBackPressedCallback has no
-// no-argument constructor, which a static proxy needs.)
+// Java classes extended in Python: Toga's WebView client.
 chaquopy.defaultConfig.staticProxy(
     "toga_android.widgets.internal.webview",
 )

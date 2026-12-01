@@ -38,12 +38,12 @@ sources = ["src/app_template"]
 test_sources = ["tests"]
 requires = [
     # Toga's backends come from git, so their toga-core and travertino must too
-    "toga-core @ git+https://github.com/beeware/toga.git#subdirectory=core",
+    "toga-core @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-cbqd4n#subdirectory=core",
     # Optional: the Script tab's Experimental Console (toga-console), used when
     # it's installed. Without it the Script tab shows plain output. Pinned to a
     # commit, as Toga is
     "toga-console @ git+https://github.com/beeware/toga-console@8b08eb11269cb8cdbbb4735d461bcf3b99269a88",
-    "travertino @ git+https://github.com/beeware/toga.git#subdirectory=travertino",
+    "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-cbqd4n#subdirectory=travertino",
     # Your own packages go in [project] dependencies above, not here
 ]
 test_requires = ["pytest"]
@@ -68,7 +68,7 @@ icon = "assets/icons/icon"
 
 [tool.briefcase.app.app_template.linux]
 requires = [
-    "toga-gtk @ git+https://github.com/beeware/toga.git#subdirectory=gtk",
+    "toga-gtk @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-cbqd4n#subdirectory=gtk",
 ]
 
 [tool.briefcase.app.app_template.linux.system.debian]
@@ -81,7 +81,7 @@ system_runtime_requires = [
 
 [tool.briefcase.app.app_template.windows]
 requires = [
-    "toga-winforms @ git+https://github.com/beeware/toga.git#subdirectory=winforms",
+    "toga-winforms @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-cbqd4n#subdirectory=winforms",
 ]
 icon = "assets/icons/icon"
 
@@ -92,7 +92,7 @@ icon = "assets/icons/icon"
 # main branch (briefcase-iOS-Xcode-template#91). Drop this once a release has it.
 template_branch = "main"
 requires = [
-    "toga-iOS @ git+https://github.com/beeware/toga.git#subdirectory=iOS",
+    "toga-iOS @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-cbqd4n#subdirectory=iOS",
     "std-nslog~=2.0.0; python_version < '3.14'",
 ]
 icon = "assets/icons/ios/icon"
@@ -104,8 +104,8 @@ info."NSLocalNetworkUsageDescription" = "App Template may connect to devices on 
 [tool.briefcase.app.app_template.android]
 requires = [
     # Listed again, as MyPyStub does, so Android's install takes it from git too
-    "travertino @ git+https://github.com/beeware/toga.git#subdirectory=travertino",
-    "toga-android @ git+https://github.com/beeware/toga.git#subdirectory=android",
+    "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-cbqd4n#subdirectory=travertino",
+    "toga-android @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-cbqd4n#subdirectory=android",
 ]
 icon = "assets/icons/android/icon"
 base_theme = "Theme.MaterialComponents.Light.DarkActionBar"
@@ -115,7 +115,7 @@ build_gradle_dependencies = [
     "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0",
     # Needed for WebView
     "androidx.webkit:webkit:1.15.0",
-    # Back (PyBackCallback) and the documents provider
+    # Toga's Back callback (AndroidX Activity) and the documents provider
     "androidx.appcompat:appcompat:1.8.0",
     "androidx.documentfile:documentfile:1.1.0",
 ]
@@ -134,7 +134,7 @@ android_manifest_application_extra_content = """
 </provider>
 """
 
-# Compiles the Java in android/java (Back and the documents provider). app/ is
+# Compiles the Java in android/java (the documents provider). app/ is
 # five folders below this one, in build/app_template/android/gradle/.
 build_gradle_extra_content = """
 chaquopy.defaultConfig.staticProxy(

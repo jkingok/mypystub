@@ -14,9 +14,11 @@ computer) it does that part itself, with the modules it shares with MyPyStub
   error, or finishes without showing anything.
 - **A log** (logfile.py): everything printed also goes to ``app_runtime.log``
   in the app's Documents (the same folder MyPyStub uses), emptied each start.
-- **Back on Android** (android_back.py): goes back through the window's
-  ``content_stack``, the takeover protocol MyPyStub uses, when the app keeps
-  one; otherwise Android's usual Back.
+- **Back on Android**: goes back through the window's ``content_stack``, the
+  takeover protocol MyPyStub uses, when the app keeps one; otherwise Android's
+  usual Back. It uses Toga's own Back callback (:func:`register_android_back`),
+  enabled only while the stack has something to go back to, so Android shows
+  the right predictive back animation.
 """
 
 from __future__ import annotations
@@ -38,6 +40,47 @@ APP_ID = "com.example.app_template"
 LOG_NAME = "app_runtime.log"
 # This package's own modules that aren't the app: their writes aren't shown
 FRAMEWORK = ("bootstrap", "hooks", "script_tab", "run_status", "logfile")
+
+
+def register_android_back() -> None:
+    """Make Toga's Android App send Back to :meth:`Bootstrap.go_back`.
+
+    Call it before the app is made, so Toga makes this class. Android only.
+    """
+    from toga_android.app import (  # type: ignore[import-not-found]
+        App as AndroidApp,
+    )
+
+    @toga.register_impl("App")
+    class BackApp(AndroidApp):  # type: ignore[misc, valid-type]
+        """Toga's Android App, answering Back with the app's content stack."""
+
+        def android_handleOnBackPressed(self) -> None:
+            """Back, while the stack had something to go back to."""
+            if not self.interface.go_back():  # nothing after all: Android's
+                self.back_callback.setEnabled(False)
+                self.native.getOnBackPressedDispatcher().onBackPressed()
+            self.interface.update_back()
+
+
+class BackWindow(toga.MainWindow):
+    """The main window, which has the app update Back when its content changes.
+
+    The ``content_stack`` protocol pushes or pops, then sets the content, so
+    the stack is up to date by then.
+    """
+
+    @property
+    def content(self) -> toga.Widget | None:
+        """The window's content, as for any window."""
+        return toga.MainWindow.content.fget(self)  # type: ignore[attr-defined]
+
+    @content.setter
+    def content(self, widget: toga.Widget | None) -> None:
+        toga.MainWindow.content.fset(self, widget)  # type: ignore[attr-defined]
+        update = getattr(self.app, "update_back", None)
+        if update is not None:
+            update()
 
 
 def documents_dir() -> Path:
@@ -63,7 +106,7 @@ class Bootstrap(toga.App):
         logfile.install(docs / LOG_NAME).truncate()  # so it can't grow forever
         package = __name__.rpartition(".")[0]
         hooks.set_framework(*(f"{package}.{name}" for name in FRAMEWORK))
-        self.window = toga.MainWindow(title=self.formal_name)
+        self.window = BackWindow(title=self.formal_name)
         self.main_window = self.window
         self.make_view()
         # Errors anywhere (the app's handlers, its threads) come back here
@@ -74,10 +117,6 @@ class Bootstrap(toga.App):
         threading.excepthook = lambda args: self.loop.call_soon_threadsafe(
             self.failed, args.exc_value
         )
-        if sys.platform == "android":
-            from app_template import android_back
-
-            android_back.install(self.go_back)
         self.window.show()
         self.loop.call_soon(self.run_app)
 
@@ -110,6 +149,13 @@ class Bootstrap(toga.App):
                 self.covered = None
 
         return show
+
+    def update_back(self) -> None:
+        """Enable Android's Back callback while the stack has somewhere to go."""
+        callback = getattr(getattr(self, "_impl", None), "back_callback", None)
+        if callback is not None:
+            stack = getattr(getattr(self, "window", None), "content_stack", None)
+            callback.setEnabled(bool(stack))
 
     def go_back(self) -> bool:
         """Android's Back: the app's previous screen, if it keeps a stack."""
@@ -167,4 +213,6 @@ def main() -> Bootstrap | None:
     if toga.App.app is not None:
         the_app.main()
         return None
+    if sys.platform == "android":
+        register_android_back()
     return Bootstrap(formal_name=FORMAL_NAME, app_id=APP_ID)

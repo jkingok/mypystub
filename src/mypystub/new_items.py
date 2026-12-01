@@ -14,9 +14,9 @@ the author (``Jane Developer``), replaced in file contents and paths. That
 keeps the templates themselves valid Python that the project's checks cover.
 
 Some of the project's files are **symbolic links** in the repository, to the
-launcher's own copies, so there is one of each to maintain: Android's Back
-(``android_back.py`` and ``PyBackCallback.java``), the documents provider
-(``AppDocumentsProvider.java``) and ``generate_icons.py``. Briefcase copies
+launcher's own copies, so there is one of each to maintain: the shared
+modules, the documents provider (``AppDocumentsProvider.java``) and
+``generate_icons.py``. Briefcase copies
 what links point to into the app, and New copies the template the same way, so
 a new project has real files of its own. Their Java package and class name,
 ``au.id.jking.mypystub``, become the project's (``<module>.android``). A clone

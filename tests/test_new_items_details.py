@@ -61,8 +61,9 @@ def test_dependencies_are_left_as_todos(tmp_path: Path) -> None:
 def test_android_java_is_renamed_with_the_project(tmp_path: Path) -> None:
     project = new_items.create_project(tmp_path, "Weather Now")
     java = project / "android/java/weather_now/android"
-    for name in ("AppDocumentsProvider.java", "PyBackCallback.java"):
-        assert (java / name).read_text().startswith("package weather_now.android;")
+    provider = (java / "AppDocumentsProvider.java").read_text()
+    assert provider.startswith("package weather_now.android;")
+    assert not (java / "PyBackCallback.java").exists()  # Toga's callback now
     config = tomllib.loads((project / "pyproject.toml").read_text())
     android = config["tool"]["briefcase"]["app"]["weather_now"]["android"]
     assert (
@@ -70,8 +71,6 @@ def test_android_java_is_renamed_with_the_project(tmp_path: Path) -> None:
         in (android["android_manifest_application_extra_content"])
     )
     assert "/android/java" in android["build_gradle_extra_content"]
-    back = (project / "src/weather_now/android_back.py").read_text()
-    assert '"weather_now.android.PyBackCallback"' in back
 
 
 def test_icons_come_with_the_project(tmp_path: Path) -> None:

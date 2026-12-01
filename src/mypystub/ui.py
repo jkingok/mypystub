@@ -324,15 +324,6 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
                 self.error(f"Could not share the app's source: {e}", "Share source")
             )
 
-    def hook_android_back(self) -> None:
-        """Send Android's Back gesture and button to handle_back (see ui_back)."""
-        try:
-            from . import android_back
-        except ImportError as error:  # built without the static proxy
-            log.warning(f"Back isn't hooked up: {error}")
-            return
-        android_back.install(self.handle_back)
-
     def tab_container(self, *args: Any, **kwargs: Any) -> toga.OptionContainer:
         """The launcher's tabs: Toga's OptionContainer, on iPad as everywhere.
 
@@ -440,7 +431,7 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
         )
         self.show_help_page()
         self.app.loop.call_soon(lambda: self.reload_menu(self.script_list))
-        if sys.platform == "android":
-            self.hook_android_back()
+        self.content_stack()  # watched from the start, for Back (see ui_back)
+        self.update_back()
         relayout_on_resize(self.app.main_window)
         return self.tabs
