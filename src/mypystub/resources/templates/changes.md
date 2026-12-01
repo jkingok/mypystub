@@ -1,5 +1,11 @@
 # What's New
 
+## 2026.12.1.1 (2026-12-01)
+
+### New
+
+- Builds Android with a locally built Chaquopy to get newer Python patch releases temporarily.
+
 ## 2026.11.30.1 (2026-11-30)
 
 ### New
