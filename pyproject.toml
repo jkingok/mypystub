@@ -353,7 +353,7 @@ requires = [
     "lxml>=4.4.2; python_version < '3.14'",
     "cryptography>=2.8; python_version < '3.14'",
     "pillow>=7.0.0; python_version < '3.14'",
-    "optree >= 0.18.0",
+    "optree == 0.18.0",
 ]
 
 base_theme = "Theme.MaterialComponents.Light.DarkActionBar"
