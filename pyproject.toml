@@ -333,6 +333,7 @@ info."NSLocalNetworkUsageDescription" = "Prototypes you run in MyPyStub may conn
 # See: https://beeware.org/mobile-wheels/
 # - For the moment Android needs bleeding edge packages of Toga
 # - Some packages rely on Briefcase using Chaquopy source for earlier Pythons only
+# - optree only supports ARM except for an early version
 requires = [
     "travertino @ git+https://github.com/beeware/toga.git#subdirectory=travertino",
     "toga-android @ git+https://github.com/beeware/toga.git#subdirectory=android",
