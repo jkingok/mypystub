@@ -50,7 +50,7 @@ def xcode_project_path
 end
 
 def current_git_branch
-  sh("git -C .. rev-parse --abbrev-ref HEAD", log: false).strip
+  sh("git -C .. rev-parse --abbrev-ref HEAD", log: false, separate_stderr: true).strip
 end
 
 # Copies main, and the release tags on main, to the public repository. Release
@@ -69,7 +69,7 @@ def mirror_to_public
   sh("git -C .. push public refs/remotes/origin/main:refs/heads/main --force")
 
   # Tags never move, so this isn't forced; identical tags are left alone
-  tags = sh("git -C .. tag --merged origin/main --list '[0-9][0-9][0-9][0-9].*.*.*'", log: false)
+  tags = sh("git -C .. tag --merged origin/main --list '[0-9][0-9][0-9][0-9].*.*.*'", log: false, separate_stderr: true)
     .lines.map(&:strip)
     .select { |tag| tag.match?(/\A\d{4}\.[1-9]\d?\.[1-9]\d?\.[1-9]\d*\z/) }
   if tags.empty?
@@ -100,7 +100,7 @@ def publish_release(version, assets = [])
     )
     return
   end
-  notes = sh("uv --directory .. run scripts/collect_changes.py --release-notes #{version}", log: false).strip
+  notes = sh("uv --directory .. run scripts/collect_changes.py --release-notes #{version}", log: false, separate_stderr: true).strip
   set_github_release(
     repository_name: PUBLIC_REPOSITORY,
     api_token: token,
@@ -145,7 +145,7 @@ end
 # This release's "What's New" text for the store or tester notes. Falls back to a
 # one-line note when the release has no user-facing changes.
 def release_notes(python_version)
-  notes = sh("uv --directory .. run scripts/collect_changes.py --notes #{python_version}", log: false).strip
+  notes = sh("uv --directory .. run scripts/collect_changes.py --notes #{python_version}", log: false, separate_stderr: true).strip
   notes.empty? ? "Build #{python_version}. No user-facing changes." : notes
 end
 
@@ -222,7 +222,7 @@ def tagged_builds(date_version)
   sh("git -C .. fetch --tags --quiet origin", error_callback: lambda { |_|
     UI.important("Couldn't fetch tags; numbering from what is here and the GitHub Releases")
   })
-  sh("git -C .. tag --list '#{date_version}.*'", log: false)
+  sh("git -C .. tag --list '#{date_version}.*'", log: false, separate_stderr: true)
     .lines.map { |tag| tag.strip[/\A#{Regexp.escape(date_version)}\.(\d+)\z/, 1] }.compact.map(&:to_i)
 end
 
@@ -265,7 +265,7 @@ private_lane :decide_version do
   UI.user_error!("Build #{build_number} would be past 99 today; Android needs two digits per build") if build_number > 99
 
   # Python sees <calver>.<build>, e.g. 2026.11.2.3: four numbers, no words
-  output = sh("uv --directory .. run scripts/set_version.py #{date_version} #{build_number}")
+  output = sh("uv --directory .. run scripts/set_version.py #{date_version} #{build_number}", separate_stderr: true)
   python_version = output.lines.last.strip
   UI.success("Python version #{python_version}; #{date_version} (#{build_number})")
 
