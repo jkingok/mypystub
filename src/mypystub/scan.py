@@ -23,7 +23,7 @@ from typing import Any
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
-from . import datafolder, versions, webapps
+from . import datafolder, skills_folder, versions, webapps
 from .piplike import parse_aliases
 from .titles import clean_title, distinguishing_parts
 
@@ -367,7 +367,7 @@ def folder_counts(folder: Path) -> dict[str, int] | None:
     for child in children:
         if child.name.startswith(".") or child.name == versions.BACKUPS:
             continue
-        if child.name in hidden:
+        if child.name in hidden or (child.is_dir() and skills_folder.is_hidden(child)):
             continue
         if child.is_dir():
             if (child / "pyproject.toml").exists():
@@ -453,6 +453,9 @@ def scan_all_prototypes(
         if item.name.startswith(".") or item.name == versions.BACKUPS:
             continue
         if item.name in skip:
+            continue
+        # The app's own folders, such as Skills (#383)
+        if item.is_dir() and skills_folder.is_hidden(item):
             continue
 
         try:

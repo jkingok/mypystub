@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("toga_dummy")
 
-from mypystub import ai_prompt, ui
+from mypystub import ai_prompt, skills_folder, ui
 from tests.support_ui import run
 
 
@@ -74,7 +74,7 @@ def test_a_link_checked_out_as_text_is_no_skill(monkeypatch, tmp_path) -> None:
     folder = tmp_path / "resources" / "skills" / "mypystub-script"
     folder.mkdir(parents=True)
     (folder / "SKILL.md").write_text("../../../../../skills/mypystub-script/SKILL.md")
-    monkeypatch.setattr(ai_prompt.resources, "files", lambda _: tmp_path)
+    monkeypatch.setattr(skills_folder.resources, "files", lambda _: tmp_path)
     assert ai_prompt.bundled_skill() is None
 
 

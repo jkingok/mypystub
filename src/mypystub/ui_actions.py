@@ -7,6 +7,7 @@ that works. A button is added to the row by listing it, with its rule, in
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -15,8 +16,9 @@ import toga
 
 from togax_jkingok import clipboard
 
-from . import ai_prompt, folders, new_items
+from . import ai_prompt, folders, new_items, skills_folder
 from .errors import guarded
+from .ui_helpers import open_share_sheet
 from .ui_paste import PasteMixin
 
 
@@ -166,15 +168,19 @@ class ActionsMixin(PasteMixin):
         """Ask what the thing should do, then copy a prompt for an agent (#364).
 
         What it should do is optional: without it, the agent asks. The skill
-        goes in the prompt itself for an assistant that can't read the web,
-        when the app has its own copy.
+        chosen (#383) is what the prompt follows, linked or, for an assistant
+        that can't read the web, included; Share gives its file instead, to an
+        assistant that takes files.
         """
         self.ai_request = toga.MultilineTextInput(
             placeholder="For example: a tip calculator with a slider", flex=1
         )
+        self.ai_skill_choice = toga.Selection(
+            items=[skill.label for skill in skills_folder.SKILLS], flex=1
+        )
         self.ai_include_skill = toga.Switch(
             "Put the skill in the prompt",
-            enabled=ai_prompt.bundled_skill() is not None,
+            enabled=any(ai_prompt.bundled_skill(s) for s in skills_folder.SKILLS),
         )
         self.push_screen(
             "New from AI",
@@ -185,18 +191,34 @@ class ActionsMixin(PasteMixin):
                     toga.Label("What should it do? (optional)"),
                     # In a row, as the Name field is, so it fills the width too
                     toga.Row(flex=1, children=[self.ai_request]),
+                    toga.Label("Skill to follow"),
+                    toga.Row(children=[self.ai_skill_choice]),
                     self.ai_include_skill,
                     toga.Label(
                         "Turn it on for an AI that can't read the web.\n"
-                        "Copy the prompt, give it to an AI assistant,\n"
-                        "and paste its reply with Paste."
+                        "Copy the prompt, or share the skill as a file,\n"
+                        "give it to an AI assistant, and paste its reply\n"
+                        "with Paste."
                     ),
-                    toga.Button(
-                        "Copy prompt", on_press=self.copy_ai_prompt, margin=(8, 0)
+                    toga.Row(
+                        margin=(8, 0),
+                        children=[
+                            toga.Button(
+                                "Copy prompt", on_press=self.copy_ai_prompt, flex=1
+                            ),
+                            toga.Button(
+                                "Share skill", on_press=self.share_ai_skill, flex=1
+                            ),
+                        ],
                     ),
                 ],
             ),
         )
+
+    def chosen_skill(self) -> skills_folder.Skill:
+        """The skill the From AI screen's Selection shows."""
+        choice = getattr(self, "ai_skill_choice", None)
+        return skills_folder.by_label(str(choice.value) if choice else "")
 
     @guarded
     async def copy_ai_prompt(
@@ -204,15 +226,35 @@ class ActionsMixin(PasteMixin):
     ) -> None:
         """Copy the prompt for what was typed, so an agent can make it."""
         request = str(self.ai_request.value) if self.ai_request is not None else ""
-        include = self.ai_include_skill is not None and self.ai_include_skill.value
-        skill = ai_prompt.bundled_skill() if include else None
-        if not clipboard.write_text(ai_prompt.build_prompt(request, skill)):
+        skill = self.chosen_skill()
+        text = None
+        if self.ai_include_skill is not None and self.ai_include_skill.value:
+            text = ai_prompt.bundled_skill(skill)
+            if text is None:
+                await self.info("That skill isn't in this build.", "New from AI")
+                return
+        if not clipboard.write_text(ai_prompt.build_prompt(request, text, skill)):
             await self.error("Couldn't copy the prompt.", "New from AI")
             return
         await self.info(
             "Copied. Give it to an AI assistant, then paste its reply with Paste.",
             "New from AI",
         )
+
+    @guarded
+    async def share_ai_skill(
+        self, widget: toga.Widget | None = None, **kwargs: Any
+    ) -> None:
+        """Share the chosen skill's file from the Skills folder (#383)."""
+        skill = self.chosen_skill()
+        data = Path(self.data_path)
+        skills_folder.refresh(data, sys.platform)  # as it is in this build
+        path = skills_folder.skill_file(data, skill)
+        if path is None:
+            await self.info("That skill isn't in this build.", "Share skill")
+            return
+        if not open_share_sheet(widget or self.ai_skill_choice, path):
+            await self.info("This device has nowhere to share it.", "Share skill")
 
     @guarded
     def cancel_new(self, widget: toga.Widget | None = None, **kwargs: Any) -> None:

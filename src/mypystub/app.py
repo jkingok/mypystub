@@ -18,7 +18,7 @@ from typing import Any, cast
 
 import toga
 
-from . import datafolder, hooks, logfile, ui
+from . import datafolder, hooks, logfile, skills_folder, ui
 from .ui_back import register_android_back
 
 log = logging.getLogger(__name__)
@@ -55,6 +55,10 @@ class MyApp(toga.App):
             data, datafolder.legacy_root(sys.platform, data, Path.home())
         )
         self.user_documents_dir = self._documents_override or data
+        try:
+            skills_folder.refresh(data, sys.platform)  # #383
+        except OSError as error:
+            log.warning(f"Couldn't update the Skills folder: {error}")
         logs = Path(self.paths.logs)
         logs.mkdir(parents=True, exist_ok=True)
         if logfile.current() is None:  # startup runs again for a new Activity
