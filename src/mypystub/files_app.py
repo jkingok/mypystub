@@ -45,6 +45,19 @@ def files_url(folder: Path) -> str:
     return SCHEME + quote(str(folder))
 
 
+def ios_files_url(folder: Path) -> str:
+    """The URL for `folder` on iOS, with its links resolved (#384).
+
+    Files only recognises the path in its real form. On a device,
+    ``/var`` is a link to ``/private/var``: the app's Documents as the
+    system reports it (``/var/mobile/...``, Toga's ``paths.data`` since
+    #358) wasn't recognised, and Files just came to the front. The home
+    folder Python used before, ``~/Documents``, was already the
+    ``/private/var/mobile/...`` form.
+    """
+    return files_url(folder.resolve())
+
+
 def open_android_files(jclass: Callable[[str], Any]) -> bool:
     """Open the app's documents in the system Files browser on Android.
 
@@ -103,7 +116,9 @@ def open_in_files(folder: Path) -> bool:
 
         from .bridge import shared_application
 
-        url = NSURL.URLWithString_(files_url(folder))
+        text = ios_files_url(folder)
+        log.info(f"Opening Files at {text}")
+        url = NSURL.URLWithString_(text)
         shared_application().openURL_options_completionHandler_(url, {}, None)
         return True
     if sys.platform == "darwin":
