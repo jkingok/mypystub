@@ -42,8 +42,8 @@ class Insets(NamedTuple):
 
 
 NO_INSETS = Insets()
-# Seconds after a rotation to read the insets again (see _read_again_if_resized)
-REREAD_DELAY = 0.5
+# Whether a window not made for its scene has been warned about (_scene_window)
+_warned = False
 
 # Platforms where SafeArea works out the padding itself
 NATIVE = ("ios", "android")
@@ -101,30 +101,11 @@ def insets_for(
     )
 
 
-def window_share(window_safe: Insets, frame: tuple[float, ...]) -> Insets:
-    """The part of the window's safe-area insets that falls on a view.
+def visible_height(height: float, frame: tuple[float, ...]) -> float:
+    """How much of a view's `height` is inside its window.
 
     `frame` is the view's frame in window coordinates and the window's size,
-    ``(x, y, width, height, window_width, window_height)``. UIKit's own
-    ``safeAreaInsets`` for a view inside a tab can come back as 0 at the sides
-    in landscape (seen on iPhone 13 mini simulators, iOS 26.5 and 27.2, #305),
-    though the view runs under the notch; the window's insets still say where
-    the notch is.
-    """
-    if len(frame) < 6:
-        return NO_INSETS
-    x, y, width, height, window_width, window_height = frame[:6]
-    bottom_edge = min(y + height, window_height)
-    return Insets(
-        max(0.0, window_safe.top - y),
-        max(0.0, window_safe.right - (window_width - (x + width))),
-        max(0.0, window_safe.bottom - (window_height - bottom_edge)),
-        max(0.0, window_safe.left - x),
-    )
-
-
-def visible_height(height: float, frame: tuple[float, ...]) -> float:
-    """How much of a view's `height` is inside its window (see window_share).
+    ``(x, y, width, height, window_width, window_height)``.
 
     The bottom padding is worked out from this, not from the view's whole
     height: when the padded content can't fit, Toga makes the box taller than
@@ -136,11 +117,6 @@ def visible_height(height: float, frame: tuple[float, ...]) -> float:
         return height
     _, y, _, _, _, window_height = frame[:6]
     return max(0.0, min(height, window_height - y))
-
-
-def widest(*insets: Insets) -> Insets:
-    """Side by side, the largest of each edge."""
-    return Insets(*(max(edges) for edges in zip(*insets, strict=True)))
 
 
 class AndroidMeasure(NamedTuple):
@@ -253,7 +229,6 @@ class SafeArea(toga.Box):
         self._squeezed: list[toga.Widget] = []
         self._observer: Any = None  # the native object watching the box
         self._box_observer: Any = None  # iOS: a second one, for the box's size
-        self._last_size: tuple[float, float] | None = None  # iOS: see native_changed
         self._read_once = False  # iOS: see _first_reading
         # Squeezed text views' own top and bottom padding, by id, to put back
         self._paddings: dict[int, tuple[float, float]] = {}
@@ -485,26 +460,18 @@ class SafeArea(toga.Box):
         """
         native = self._impl.native
         reported = native.safeAreaInsets
+        safe = Insets(reported.top, reported.right, reported.bottom, reported.left)
         frame = self._frame_in_window(native)
-        window = self._window_safe(native)
-        safe = widest(
-            Insets(reported.top, reported.right, reported.bottom, reported.left),
-            window_share(window, frame),
-        )
         height = visible_height(float(native.bounds.size.height), frame)
         clear = float(self._observer.frame.size.height)
+        scene = self._scene_window(native)
         self._log_reading(
-            "iOS",
-            safe=(reported.top, reported.right, reported.bottom, reported.left),
-            window=tuple(window),
-            box=frame,
-            clear=clear,
+            "iOS", safe=tuple(safe), box=frame, clear=clear, scene_window=scene
         )
         insets = insets_for(safe, height, clear, self.keyboard)
         keyboard_up = self.keyboard and height > 0 and height - clear > safe.bottom + 1
         self._first_reading()
         self._schedule(insets, keyboard_up)
-        self._read_again_if_resized(frame)
 
     def _first_reading(self) -> None:
         """On the first reading, stop UIKit adjusting the box's lists.
@@ -523,22 +490,6 @@ class SafeArea(toga.Box):
             self._native_no_adjustment(views)
         else:
             loop.call_soon(self._native_no_adjustment, views)
-
-    def _read_again_if_resized(self, frame: tuple[float, ...]) -> None:
-        """After a change of size (a rotation), read once more a moment later.
-
-        The scene's reference window (see _ios_reference) turns a little after
-        the app's own, so the first reading can still have the old insets,
-        and nothing else lays the box out again once it has settled.
-        """
-        size = (frame[4], frame[5]) if len(frame) >= 6 else None
-        if size is None or size == self._last_size:
-            return
-        self._last_size = size
-        app = toga.App.app
-        loop = getattr(app, "loop", None) if app is not None else None
-        if loop is not None:
-            loop.call_later(REREAD_DELAY, self.native_changed)
 
     def _observe_android(self) -> None:
         """Have Android tell this box when its insets or position change."""
@@ -573,26 +524,30 @@ class SafeArea(toga.Box):
         )
 
     @staticmethod
-    def _window_safe(native: Any) -> Insets:
-        """The safe-area insets of the view's window, or none before it has one.
+    def _scene_window(native: Any) -> bool:
+        """Whether the view's window was made for its scene (see scene_window).
 
-        Toga's window can keep its portrait insets in landscape, so the
-        insets of a window made for the same scene the current way are used
-        when there are any (see _ios_reference).
+        Only such a window's safe area turns with the device; Toga's own keeps
+        its portrait insets in landscape (#305). The answer is logged with
+        each reading, and a window that wasn't is warned about once: the swap
+        relies on how toga_iOS makes and attaches its window, which a newer
+        Toga could change.
         """
-        from . import _ios_reference
+        from . import scene_window
 
+        global _warned
         try:
             window = _value(native.window)
-            if window is None:
-                return NO_INSETS
-            scene = _ios_reference.scene_insets(window)
-            if scene is not None:
-                return Insets(*scene)
-            safe = window.safeAreaInsets
-            return Insets(safe.top, safe.right, safe.bottom, safe.left)
-        except Exception:  # noqa: BLE001  (a reading must never break layout)
-            return NO_INSETS
+            made = scene_window.made_for_scene(window)
+        except Exception:  # noqa: BLE001  (diagnostics must never break layout)
+            return False
+        if window is not None and not made and not _warned:
+            _warned = True
+            log.warning(
+                "SafeArea: the main window wasn't made for its scene, so its "
+                "insets may be wrong after rotating (see togax_jkingok.scene_window)"
+            )
+        return made
 
     @staticmethod
     def _frame_in_window(native: Any) -> tuple[float, ...]:

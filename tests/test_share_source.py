@@ -46,11 +46,16 @@ def test_source_button_zips_and_shares(proto, monkeypatch) -> None:
     assert shared["path"] == Path("/tmp/x.zip")
 
 
-def test_source_button_follows_the_share_button(proto) -> None:
-    """It shows exactly when the Share button does: only on the About page."""
+def test_share_buttons_take_no_space_away_from_about(proto) -> None:
+    """Both share buttons are in one row, laid out only on the About page.
+
+    Hidden alone, they kept their height, a blank gutter under every other
+    page (and under a short landscape screen, most of it).
+    """
+    assert proto.source_share.parent is proto.about_share.parent is proto.help_share_row
     proto.help_selection.selection.value = "About"
     proto.show_help_page()
-    assert proto.source_share.style.visibility == proto.about_share.style.visibility
+    assert proto.help_share_row.style.display == "pack"
     proto.help_selection.selection.value = "Help"
     proto.show_help_page()
-    assert proto.source_share.style.visibility == "hidden"
+    assert proto.help_share_row.style.display == "none"

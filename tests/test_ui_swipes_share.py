@@ -16,7 +16,7 @@ os.environ["TOGA_BACKEND"] = "toga_dummy"
 import toga
 
 from mypystub import share_items, ui, ui_swipe
-from tests.support_ui import press, row, run
+from tests.support_ui import press, row, run, wait_for
 
 
 @pytest.fixture
@@ -55,6 +55,7 @@ def test_a_project_form_shares_a_zip_that_pastes_back(
     form = proto.open_run_with(project_row(docs / "tool"))
     assert form.share_button is not None
     press(app, form.share_button)
+    wait_for(app, lambda: bool(shared))  # zipped off the main thread
     assert len(shared) == 1 and shared[0].name == "tool.zip"
     with zipfile.ZipFile(shared[0]) as zf:
         assert zf.namelist() == ["tool/pyproject.toml"]

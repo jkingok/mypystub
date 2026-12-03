@@ -72,11 +72,16 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
         # Links (the About page's Source) open in the browser, not in place
         self.help_view = toga.WebView(flex=1, on_navigation_starting=self.open_external)
         self.about_share = toga.Button(
-            "Share", on_press=self.handle_about_share, visibility="hidden"
+            "Share", on_press=self.handle_about_share, flex=1
         )
         # A backstop to the Source link above: share the actual bundled code
         self.source_share = toga.Button(
-            "Share source code", on_press=self.handle_source_share, visibility="hidden"
+            "Share source code", on_press=self.handle_source_share, flex=1
+        )
+        # Side by side, and out of the layout (not just hidden) away from
+        # About, so the other pages get the height they left blank (#389)
+        self.help_share_row = toga.Box(
+            children=[self.about_share, self.source_share], gap=8, display="none"
         )
         # Scrolls itself, so it isn't put in a ScrollContainer (see print_text)
         self.log_text = toga.MultilineTextInput(
@@ -280,9 +285,7 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
         if str(self.help_selection.value) == "About":
             body = about.to_html(self.about_sections())
             # open_share_sheet() is implemented on iOS and Android
-            self.about_share.style.visibility = (
-                "visible" if share_items.share_available() else "hidden"
-            )
+            sharing = share_items.share_available()
         elif str(self.help_selection.value) == "What's New":
             changes = self.template_path / "changes.md"
             text = changes.read_text(encoding="utf-8") if changes.exists() else ""
@@ -290,13 +293,13 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
                 body = help_html(text)
             else:
                 body = "<h1>What's New</h1>\n<p>Nothing new to report yet.</p>"
-            self.about_share.style.visibility = "hidden"
+            sharing = False
         else:
             help_md = self.template_path / "help.md"
             body = help_html(help_md.read_text()) if help_md.exists() else ""
-            self.about_share.style.visibility = "hidden"
-        # The source-code button follows the Share button: shown only on About
-        self.source_share.style.visibility = self.about_share.style.visibility
+            sharing = False
+        # Both share buttons are shown only on About
+        self.help_share_row.style.display = "pack" if sharing else "none"
         self.load_page(self.help_view, body)
         self.remember()
 
@@ -420,8 +423,7 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
                         children=[
                             self.help_selection,
                             self.help_view,
-                            self.about_share,
-                            self.source_share,
+                            self.help_share_row,
                         ],
                     ),
                     self.icon_path / "interrogation.png",

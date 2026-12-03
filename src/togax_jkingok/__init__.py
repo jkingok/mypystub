@@ -27,6 +27,10 @@ Besides widgets, the package wraps platform services an app reaches through
 its UI: :mod:`togax_jkingok.clipboard` reads and writes the clipboard, and
 :mod:`togax_jkingok.share` hands a file to the share sheet (or, on a desktop
 without one, the file manager).
+
+On iOS, importing the package registers a MainWindow implementation with Toga
+that makes the window for the app's scene, so its safe area is right in every
+orientation (:mod:`togax_jkingok.scene_window`).
 """
 
 from . import clipboard, share
@@ -36,6 +40,11 @@ from .labelled import LabelledActivity, LabelledProgress, LabelledSelection
 from .layout import refresh_on_new_width, relayout, relayout_on_resize
 from .orientation import OrientationBox
 from .safe_area import Insets, SafeArea, SafeColumn
+from .scene_window import use_scene_window
+
+# iOS: main windows made from here on are made for the app's scene, so their
+# safe area turns with the device (see scene_window)
+use_scene_window()
 
 __all__ = [
     "Collapsible",
@@ -52,4 +61,5 @@ __all__ = [
     "relayout",
     "relayout_on_resize",
     "share",
+    "use_scene_window",
 ]

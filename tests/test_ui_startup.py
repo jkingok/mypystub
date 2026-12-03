@@ -83,7 +83,7 @@ def test_help_has_a_whats_new_entry(
     proto.help_selection.selection.value = "What's New"
     proto.show_help_page()
     assert "1.2.3.4 (2026-11-03)" in pages[-1] and "<h1>Help</h1>" not in pages[-1]
-    assert proto.about_share.style.visibility == "hidden"
+    assert proto.help_share_row.style.display == "none"
 
 
 def test_whats_new_without_a_file_says_so(

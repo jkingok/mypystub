@@ -35,10 +35,10 @@ dev = [
     "pytest>=9.2.0",
     "resvg-py>=0.5.0",
     "ruff>=0.17.3",
-    "toga-core @ git+https://github.com/beeware/toga.git#subdirectory=core",
-    "travertino @ git+https://github.com/beeware/toga.git#subdirectory=travertino",
+    "toga-core @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=core",
+    "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",
     # Toga's test backend, for UI tests without a device (tests/test_ui.py)
-    "toga-dummy @ git+https://github.com/beeware/toga.git#subdirectory=dummy",
+    "toga-dummy @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=dummy",
 ]
 
 [tool.ruff]
@@ -112,8 +112,8 @@ requires = [
     # Setup's Experimental Console (pure Python; no PyPI release yet)
     "toga-console @ git+https://github.com/beeware/toga-console",
     "unearth",
-    "toga-core @ git+https://github.com/beeware/toga.git#subdirectory=core",
-    "travertino @ git+https://github.com/beeware/toga.git#subdirectory=travertino",
+    "toga-core @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=core",
+    "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",
 ]
 test_requires = [
     "pytest",
@@ -134,7 +134,7 @@ permission.photo_library = "Prototypes you run in MyPyStub may save images to yo
 
 [tool.briefcase.app.mypystub.macOS]
 requires = [
-    "toga-cocoa @ git+https://github.com/beeware/toga.git#subdirectory=cocoa",
+    "toga-cocoa @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=cocoa",
     # Draws SVG web app icons (a Rust renderer; there is no iOS wheel yet, so the
     # iOS section leaves it out and SVG icons are skipped there)
     "resvg-py>=0.5.0",
@@ -145,7 +145,7 @@ icon = "assets/icons/icon"
 
 [tool.briefcase.app.mypystub.linux]
 requires = [
-    "toga-gtk @ git+https://github.com/beeware/toga.git#subdirectory=gtk",
+    "toga-gtk @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=gtk",
     # Draws SVG web app icons (a Rust renderer; there is no iOS wheel yet, so the
     # iOS section leaves it out and SVG icons are skipped there)
     "resvg-py>=0.5.0",
@@ -262,7 +262,7 @@ flatpak_sdk = "org.gnome.Sdk"
 
 [tool.briefcase.app.mypystub.windows]
 requires = [
-    "toga-winforms @ git+https://github.com/beeware/toga.git#subdirectory=winforms",
+    "toga-winforms @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=winforms",
     # Draws SVG web app icons (a Rust renderer; there is no iOS wheel yet, so the
     # iOS section leaves it out and SVG icons are skipped there)
     "resvg-py>=0.5.0",
@@ -290,7 +290,7 @@ template_branch = "main"
 # - For the moment iOS needs bleeding edge packages of Toga
 # - optree omitted because it has an executable
 requires = [
-    "toga-iOS @ git+https://github.com/beeware/toga.git#subdirectory=iOS",
+    "toga-iOS @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=iOS",
     "std-nslog~=2.0.0; python_version < '3.14'",
     "charset-normalizer>=3.5.0",
     "cffi>=2.1.0",
@@ -340,8 +340,8 @@ template_branch = "main"
 # - Some packages rely on Briefcase using Chaquopy source for earlier Pythons only
 # - optree only supports ARM except for an early version
 requires = [
-    "travertino @ git+https://github.com/beeware/toga.git#subdirectory=travertino",
-    "toga-android @ git+https://github.com/beeware/toga.git#subdirectory=android",
+    "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",
+    "toga-android @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=android",
     "resvg-py>=0.5.0",
     "charset-normalizer >= 3.5.0; python_version <= '3.14'",
     "markupsafe>=3.0.3",
