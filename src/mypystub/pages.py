@@ -20,7 +20,8 @@ from markdown.treeprocessors import Treeprocessor
 
 TEMPLATES = Path(__file__).parent / "resources" / "templates"
 
-# Pygments styles for code blocks, chosen for contrast on the page's card colour
+# Pygments styles for code blocks, chosen for contrast on the browser's light
+# and dark backgrounds
 LIGHT_STYLE = "default"
 DARK_STYLE = "github-dark"
 
@@ -101,9 +102,31 @@ def readme_html(text: str, name: str) -> str:
     return md(text, **options)
 
 
+def _for_appearance(light: str, dark: str, dark_mode: bool | None) -> str:
+    """`light` or `dark` CSS, or both with `dark` under a dark-scheme media query.
+
+    Plain rules and a media query, which every web view understands; an older
+    one without the query keeps the light colours.
+
+    `dark_mode` None leaves the choice to the web view's ``prefers-color-scheme``.
+    True or False fixes it, for web views that don't follow the app (Android's,
+    whose media query can stay light while the app is dark).
+    """
+    if dark_mode is None:
+        return f"{light}\n@media (prefers-color-scheme: dark) {{\n{dark}\n}}"
+    return dark if dark_mode else light
+
+
+def color_scheme(dark_mode: bool | None) -> str:
+    """The page's ``color-scheme``: both appearances, or the one fixed."""
+    if dark_mode is None:
+        return "light dark"
+    return "dark" if dark_mode else "light"
+
+
 @cache
-def code_css() -> str:
-    """Pygments CSS for `.codehilite` blocks: a light style, then a dark one.
+def code_css(dark_mode: bool | None = None) -> str:
+    """Pygments CSS for `.codehilite` blocks in an appearance (`_for_appearance`).
 
     Pygments' own block background is dropped, so code keeps the page's card
     colour (see ``pre`` in page.html). Empty if Pygments isn't available.
@@ -112,12 +135,10 @@ def code_css() -> str:
         from pygments.formatters import HtmlFormatter
     except ImportError:
         return ""
+    reset = ".codehilite { background: none; }"
     light = HtmlFormatter(style=LIGHT_STYLE).get_style_defs(".codehilite")
     dark = HtmlFormatter(style=DARK_STYLE).get_style_defs(".codehilite")
-    reset = ".codehilite { background: none; }"
-    return (
-        f"{light}\n{reset}\n@media (prefers-color-scheme: dark) {{\n{dark}\n{reset}\n}}"
-    )
+    return _for_appearance(f"{light}\n{reset}", f"{dark}\n{reset}", dark_mode)
 
 
 @cache
@@ -126,9 +147,17 @@ def _page_template() -> Template:
     return Template((TEMPLATES / "page.html").read_text(encoding="utf-8"))
 
 
-def html_page(body: str) -> str:
-    """Wrap an HTML fragment in the page template used by the in-app web views."""
-    return _page_template().substitute(body=body, code_css=code_css())
+def html_page(body: str, dark_mode: bool | None = None) -> str:
+    """Wrap an HTML fragment in the page template used by the in-app web views.
+
+    `dark_mode` fixes the page's appearance; None follows the web view's own
+    ``prefers-color-scheme`` (see `_for_appearance`).
+    """
+    return _page_template().substitute(
+        body=body,
+        color_scheme=color_scheme(dark_mode),
+        code_css=code_css(dark_mode),
+    )
 
 
 # A heading at the very start of a page, and what it says

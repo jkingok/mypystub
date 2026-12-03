@@ -27,6 +27,7 @@ ALLOWED_APP_ATTRIBUTES = {
     "about",
     "visit_homepage",
     "home_page",
+    "dark_mode",
 }
 
 

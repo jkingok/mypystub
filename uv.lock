@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 
 [[package]]
@@ -476,9 +476,9 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "resvg-py", specifier = ">=0.5.0" },
     { name = "ruff", specifier = ">=0.17.3" },
-    { name = "toga-core", git = "https://github.com/jkingok/beeware-toga.git?subdirectory=core&rev=claude%2Fproject-thread-cbqd4n" },
-    { name = "toga-dummy", git = "https://github.com/jkingok/beeware-toga.git?subdirectory=dummy&rev=claude%2Fproject-thread-cbqd4n" },
-    { name = "travertino", git = "https://github.com/jkingok/beeware-toga.git?subdirectory=travertino&rev=claude%2Fproject-thread-cbqd4n" },
+    { name = "toga-core", git = "https://github.com/beeware/toga.git?subdirectory=core" },
+    { name = "toga-dummy", git = "https://github.com/beeware/toga.git?subdirectory=dummy" },
+    { name = "travertino", git = "https://github.com/beeware/toga.git?subdirectory=travertino" },
 ]
 
 [[package]]
@@ -845,16 +845,16 @@ dependencies = [
 
 [[package]]
 name = "toga-core"
-version = "0.5.8.dev136+gd9f90aed4"
-source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=core&rev=claude%2Fproject-thread-cbqd4n#d9f90aed4d822a420045e2add0aea157084a2756" }
+version = "0.5.8.dev138+g13767c237"
+source = { git = "https://github.com/beeware/toga.git?subdirectory=core#13767c23787bf7b47fe5d99ead8c682b6b234494" }
 dependencies = [
     { name = "travertino" },
 ]
 
 [[package]]
 name = "toga-dummy"
-version = "0.5.8.dev136+gd9f90aed4"
-source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=dummy&rev=claude%2Fproject-thread-cbqd4n#d9f90aed4d822a420045e2add0aea157084a2756" }
+version = "0.5.8.dev138+g13767c237"
+source = { git = "https://github.com/beeware/toga.git?subdirectory=dummy#13767c23787bf7b47fe5d99ead8c682b6b234494" }
 dependencies = [
     { name = "pillow" },
     { name = "pytest" },
@@ -872,8 +872,8 @@ wheels = [
 
 [[package]]
 name = "travertino"
-version = "0.5.8.dev136+gd9f90aed4"
-source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=travertino&rev=claude%2Fproject-thread-cbqd4n#d9f90aed4d822a420045e2add0aea157084a2756" }
+version = "0.5.8.dev138+g13767c237"
+source = { git = "https://github.com/beeware/toga.git?subdirectory=travertino#13767c23787bf7b47fe5d99ead8c682b6b234494" }
 
 [[package]]
 name = "truststore"

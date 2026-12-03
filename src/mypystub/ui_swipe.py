@@ -107,7 +107,7 @@ class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin):
         Links to the web open in the system browser (see open_external).
         """
         view = toga.WebView(flex=1, on_navigation_starting=self.open_external)
-        self.readme_page = html_page(without_title(body, title))
+        self.readme_page = html_page(without_title(body, title), self.page_dark_mode())
         view.content = self.readme_page
         self.readme_view = view
         self.push_screen(

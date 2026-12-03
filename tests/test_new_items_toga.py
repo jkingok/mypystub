@@ -58,9 +58,13 @@ def test_each_backend_matches(tables: tuple[dict, dict], platform: str) -> None:
     )
 
 
-def test_ios_uses_the_same_briefcase_template(tables: tuple[dict, dict]) -> None:
-    """The template branch carries the Rubicon run-loop fix both need."""
+@pytest.mark.parametrize("platform", ["iOS", "android"])
+def test_mobile_uses_the_same_briefcase_template(
+    tables: tuple[dict, dict], platform: str
+) -> None:
+    """The template branch carries fixes both need (iOS: Rubicon's run loop;
+    Android: Material 3 colours for dark mode)."""
     launcher, project = tables
-    assert project["iOS"].get("template_branch") == launcher["iOS"].get(
+    assert project[platform].get("template_branch") == launcher[platform].get(
         "template_branch"
     )

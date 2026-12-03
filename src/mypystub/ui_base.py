@@ -178,10 +178,16 @@ class PrototypeBase:
             from . import android_list
 
             android_list.install()  # a long press must not also run the row
+            from . import android_text_color
+
+            android_text_color.install()  # disabled buttons keep a dim text
         elif sys.platform == "darwin":
             from . import cocoa_list
 
             cocoa_list.install()  # nor a right-click on macOS
+            from . import cocoa_tint
+
+            cocoa_tint.register()  # icons drawn like the row's text
         self.script_list = toga.DetailedList(
             on_refresh=self.reload_menu,
             primary_action="Info",
@@ -476,7 +482,9 @@ class PrototypeBase:
         macOS (Cocoa) backends also take a ``toga.Image``, which is what lets the
         launcher tint its line-art icons on iOS (below). The Windows backend
         doesn't: it needs the icon's ``path``, and a Toga Image has none. So
-        everywhere else the file is loaded as an Icon.
+        everywhere else the file is loaded as an Icon. `tint` colours the
+        launcher's black line-art icons like the row's text, on iOS, macOS and
+        Android.
         """
         if sys.platform not in IMAGE_ICON_PLATFORMS:
             return toga.Icon(path)
@@ -495,6 +503,18 @@ class PrototypeBase:
                 UIColor.labelColor,
                 renderingMode=1,  # UIImageRenderingModeAlwaysOriginal
             )
+        elif tint and sys.platform == "darwin":
+            # Toga's Cocoa list draws icons as they are; ours (cocoa_tint) draws
+            # marked ones in the row's text colour, selected or not
+            from . import cocoa_tint
+
+            cocoa_tint.mark(image._impl.native)
+        elif tint and sys.platform == "android":
+            # Android's DetailedList doesn't tint row icons as OptionContainer
+            # does, so black icons vanish in dark mode; colour them like the text
+            from . import android_tint
+
+            android_tint.tint_image(image, toga.App.app._impl.native)
         return image
 
     def web_icon_cache(self) -> Path:
@@ -766,6 +786,21 @@ class PrototypeBase:
         # that the image is there, or the label can be squeezed ("P...te")
         button.refresh()
 
+    def page_dark_mode(self) -> bool | None:
+        """The appearance to fix the launcher's web pages to; None lets them choose.
+
+        Android's WebView can keep ``prefers-color-scheme`` light while the app
+        is dark (older WebViews don't follow the app's theme), so there the
+        pages take the app's own dark mode. Elsewhere they follow the web view,
+        which also follows a change of appearance while a page is open.
+        """
+        if sys.platform != "android":
+            return None
+        try:
+            return self.app.dark_mode
+        except (AttributeError, NotImplementedError):
+            return None
+
     def load_page(self, view: toga.WebView, body: str) -> None:
         """Show an HTML fragment in a web view, unless it already shows that page.
 
@@ -773,7 +808,7 @@ class PrototypeBase:
         pages are redrawn after each change, so the same page was being loaded
         two or three times; each load blanks and redraws the view.
         """
-        page = html_page(body)
+        page = html_page(body, self.page_dark_mode())
         if self.loaded_pages.get(id(view)) == page:
             return
         self.loaded_pages[id(view)] = page
