@@ -1,4 +1,4 @@
-"""UI tests for the row of buttons above the list: New Folder and Paste.
+"""UI tests for the row of buttons above the list: New and Paste.
 
 Skipped where toga_dummy isn't installed, such as on device.
 """
@@ -16,7 +16,7 @@ os.environ["TOGA_BACKEND"] = "toga_dummy"
 import toga
 
 from mypystub import ui
-from tests.support_ui import row, run, tap, titles
+from tests.support_ui import run, tap, titles
 
 PYPROJECT = """
 [project]
@@ -54,8 +54,8 @@ def write_zipapp(path: Path) -> None:
 
 
 def enabled(p: ui.Prototype) -> tuple[bool, bool]:
-    """Whether Paste and New Folder are enabled."""
-    return p.paste_button.enabled, p.new_folder_button.enabled
+    """Whether Paste and New are enabled."""
+    return p.paste_button.enabled, p.new_button.enabled
 
 
 @pytest.fixture
@@ -73,17 +73,10 @@ def names(proto: ui.Prototype, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any
 
 def test_the_buttons_share_the_row_equally(proto: ui.Prototype) -> None:
     """Flex, not the text's width, sizes them, so a label can't be squeezed."""
-    assert proto.paste_button.parent is proto.new_folder_button.parent
-    assert proto.paste_button.parent.children == [
-        proto.new_button,
-        proto.new_folder_button,
-        proto.paste_button,
-    ]
-    assert {
-        b.style.flex
-        for b in (proto.new_button, proto.new_folder_button, proto.paste_button)
-    } == {1}
-    assert proto.new_folder_button.text == "New Folder"
+    assert proto.paste_button.parent is proto.new_button.parent
+    assert proto.paste_button.parent.children == [proto.new_button, proto.paste_button]
+    assert {b.style.flex for b in (proto.new_button, proto.paste_button)} == {1}
+    assert not hasattr(proto, "new_folder_button")  # New makes folders (#398)
 
 
 def test_buttons_follow_the_list_to_every_place(
@@ -134,60 +127,7 @@ def test_a_refresh_checks_again(proto: ui.Prototype) -> None:
     assert enabled(proto) == (True, True)
 
 
-def test_new_folder_is_made_where_you_are(
-    proto: ui.Prototype,
-    app: toga.App,
-    docs: Path,
-    names: dict[str, Any],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """In Documents, then in a folder: each goes in the folder being browsed."""
-    names["answers"] = ["Fresh"]
-    run(app, proto.handle_new_folder())
-    assert (docs / "Fresh").is_dir()
-    assert "Fresh" in titles(proto) and row(proto, "Fresh").subtitle == "🪣 Empty"
-
-    tap(proto, "a", monkeypatch, app)
-    names["answers"] = ["Inner"]
-    run(app, proto.handle_new_folder())
-    assert (docs / "a" / "Inner").is_dir() and not (docs / "Inner").exists()
-    assert "Inner" in titles(proto)
-
-
-def test_new_folder_asks_again_for_a_name_that_cant_be_used(
-    proto: ui.Prototype,
-    app: toga.App,
-    docs: Path,
-    names: dict[str, Any],
-    messages: list[tuple],
-) -> None:
-    """Empty, hidden and taken names each say why, and keep the typing."""
-    (docs / "taken").mkdir()
-    (docs / "taken" / "keep.py").write_text("x")
-    names["answers"] = ["", ".hidden", "taken", "good"]
-    run(app, proto.handle_new_folder())
-    assert [text for _, text in messages] == [
-        "Enter a name for the folder.",
-        "A name starting with a dot would be hidden from the list.",
-        "taken already exists here.",
-    ]
-    assert names["initials"] == ["", "", ".hidden", "taken"]
-    assert (docs / "good").is_dir()
-    assert (docs / "taken" / "keep.py").read_text() == "x"
-    assert not (docs / ".hidden").exists()
-
-
-def test_new_folder_can_be_cancelled(
-    proto: ui.Prototype, app: toga.App, docs: Path, names: dict[str, Any]
-) -> None:
-    """Cancelling the name screen makes nothing."""
-    before = sorted(path.name for path in docs.iterdir())
-    names["answers"] = [None]
-    run(app, proto.handle_new_folder())
-    assert sorted(path.name for path in docs.iterdir()) == before
-
-
-def test_new_folder_and_paste_refuse_where_they_cant_work(
+def test_new_refuses_where_it_cant_work(
     proto: ui.Prototype,
     app: toga.App,
     docs: Path,
@@ -195,15 +135,15 @@ def test_new_folder_and_paste_refuse_where_they_cant_work(
     messages: list[tuple],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """If called anyway at the top or in Examples, they explain and do nothing."""
+    """If called anyway at the top or in Examples, it explains and does nothing."""
     before = sorted(path.name for path in docs.iterdir())
     tap(proto, "..", monkeypatch, app)  # the top
-    run(app, proto.handle_new_folder())
-    assert messages[-1][0] == "New Folder"
+    run(app, proto.handle_new())
+    assert messages[-1][0] == "New"
     tap(proto, "Examples", monkeypatch, app)
-    run(app, proto.handle_new_folder())
-    assert messages[-1][0] == "New Folder" and len(messages) == 2
-    assert names["initials"] == []  # never asked for a name
+    run(app, proto.handle_new())
+    assert messages[-1][0] == "New" and len(messages) == 2
+    assert proto.new_name is None  # never asked for a name
     assert sorted(path.name for path in docs.iterdir()) == before
 
 

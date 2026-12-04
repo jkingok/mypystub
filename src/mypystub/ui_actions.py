@@ -1,8 +1,9 @@
-"""The row of buttons above the list: New, New Folder and Paste.
+"""The row of buttons above the list: New and Paste.
 
-Each adds something to the folder being browsed, so each is enabled only where
-that works. A button is added to the row by listing it, with its rule, in
-``list_action_buttons``.
+Each adds something to the folder being browsed. Where nothing can be added
+(the top, Examples, inside a project or zipapp) the whole row is hidden, so the
+list gets the space (#397); where only some can, the rest are greyed. A button
+is added to the row by listing it, with its rule, in ``list_action_buttons``.
 """
 
 from __future__ import annotations
@@ -27,13 +28,9 @@ class ActionsMixin(PasteMixin):
 
     def __init__(self, host_app: toga.App, on_done: Callable[[Any], None]) -> None:
         super().__init__(host_app, on_done)
-        self.new_folder_button = toga.Button(
-            "New Folder", on_press=self.handle_new_folder
-        )
-        self.add_button_icon(self.new_folder_button, "folder.png")
-        # A new script or project, from the templates (#146)
+        # A new script, project or folder, from one screen (#146, #398)
         self.new_button = toga.Button("New", on_press=self.handle_new)
-        # An icon like its neighbours', so the three line up (the list's script icon)
+        # An icon like its neighbour's, so the two line up (the list's script icon)
         self.add_button_icon(self.new_button, "file-code.png")
         self.new_name: toga.TextInput | None = None
         # The details screen's fields, by name: description, bundle, author
@@ -41,18 +38,20 @@ class ActionsMixin(PasteMixin):
         # Each button on the row, left to right, with the rule for when it works
         self.list_action_buttons: list[tuple[toga.Button, Callable[[], bool]]] = [
             (self.new_button, self.can_add_here),
-            (self.new_folder_button, self.can_add_here),
             (self.paste_button, self.can_add_here),
         ]
+        self.list_actions_row: toga.Box | None = None
 
     def list_actions(self) -> toga.Box:
         """The row above the list: its buttons share the width equally."""
         for button, _ in self.list_action_buttons:
             button.style.flex = 1
             button.style.margin = (0, 4)
-        row = toga.Row(children=[button for button, _ in self.list_action_buttons])
+        self.list_actions_row = toga.Row(
+            children=[button for button, _ in self.list_action_buttons]
+        )
         self.update_list_actions()
-        return row
+        return self.list_actions_row
 
     def can_add_here(self) -> bool:
         """Whether files and folders can be added to what the list shows.
@@ -64,9 +63,17 @@ class ActionsMixin(PasteMixin):
         return self.category == "Documents" and self.package_dir is None
 
     def update_list_actions(self) -> None:
-        """Enable each button where its rule says it works, and grey the rest."""
+        """Enable each button where its rule says it works, and grey the rest.
+
+        If none works here, hide the row instead: ``display: none`` takes it out
+        of the layout, so it leaves no empty gutter above the list (#397).
+        """
+        any_available = False
         for button, available in self.list_action_buttons:
             button.enabled = available()
+            any_available = any_available or button.enabled
+        if self.list_actions_row is not None:
+            self.list_actions_row.style.display = "pack" if any_available else "none"
 
     @guarded
     def reload_menu(
@@ -82,49 +89,15 @@ class ActionsMixin(PasteMixin):
         self.remember()
 
     @guarded
-    async def handle_new_folder(
-        self, widget: toga.Widget | None = None, **kwargs: Any
-    ) -> None:
-        """Ask for a name and make a folder in the folder being browsed."""
-        if not self.can_add_here():
-            await self.info(
-                "Open Documents (or a folder in it) first: folders can't be "
-                "added to the bundled examples, the top, or inside a project.",
-                "New Folder",
-            )
-            return
-        folder = self.get_current_dir()
-        typed = ""
-        while True:
-            answer = await self.ask_text("New Folder", "Name for the new folder", typed)
-            if answer is None:
-                return
-            typed = answer
-            name = folders.clean_foldername(typed)
-            if problem := folders.folder_name_problem(name):
-                await self.info(problem, "New Folder")
-                continue
-            try:
-                folders.make_folder(folder, name)
-            except FileExistsError:
-                await self.info(f"{name} already exists here.", "New Folder")
-                continue
-            except OSError as error:
-                await self.error(f"Couldn't make the folder: {error}", "New Folder")
-                return
-            break
-        self.reload_menu(self.script_list)
-
-    @guarded
     async def handle_new(
         self, widget: toga.Widget | None = None, **kwargs: Any
     ) -> None:
-        """Start a new script or project in the folder being browsed (#146)."""
+        """Start a new script, project or folder where you are (#146, #398)."""
         if not self.can_add_here():
             await self.info(
-                "Open Documents (or a folder in it) first: new scripts and "
-                "projects can't go in the bundled examples, the top, or inside "
-                "a project.",
+                "Open Documents (or a folder in it) first: new scripts, "
+                "projects and folders can't go in the bundled examples, the "
+                "top, or inside a project.",
                 "New",
             )
             return
@@ -140,7 +113,8 @@ class ActionsMixin(PasteMixin):
                     toga.Label(
                         "A script is one file, the quickest start.\n"
                         "A project is a Briefcase app: it also builds\n"
-                        "on a computer for iOS, Android and desktop."
+                        "on a computer for iOS, Android and desktop.\n"
+                        "A folder holds them, to keep things tidy."
                     ),
                     toga.Row(
                         children=[
@@ -151,9 +125,17 @@ class ActionsMixin(PasteMixin):
                                 "Project", on_press=self.create_new_project, flex=1
                             ),
                             toga.Button(
-                                "From AI", on_press=self.handle_new_from_ai, flex=1
+                                "Folder", on_press=self.create_new_folder, flex=1
                             ),
                         ]
+                    ),
+                    toga.Row(
+                        margin=(8, 0, 0, 0),
+                        children=[
+                            toga.Button(
+                                "From AI", on_press=self.handle_new_from_ai, flex=1
+                            ),
+                        ],
                     ),
                 ],
             ),
@@ -262,6 +244,32 @@ class ActionsMixin(PasteMixin):
         self.new_name = None
         self.new_details = {}
         self.pop_screen()
+
+    @guarded
+    async def create_new_folder(
+        self, widget: toga.Widget | None = None, **kwargs: Any
+    ) -> None:
+        """Make a folder with the typed name, then back to the list (#398).
+
+        A name that can't be used says why and keeps the New screen, with the
+        typing, so it can be fixed.
+        """
+        typed = str(self.new_name.value) if self.new_name is not None else ""
+        name = folders.clean_foldername(typed)
+        if problem := folders.folder_name_problem(name):
+            await self.info(problem, "New Folder")
+            return
+        try:
+            folders.make_folder(self.get_current_dir(), name)
+        except FileExistsError:
+            await self.info(f"{name} already exists here.", "New Folder")
+            return
+        except OSError as error:
+            await self.error(f"Couldn't make the folder: {error}", "New Folder")
+            return
+        self.new_name = None
+        self.pop_screen()  # the name
+        self.reload_menu(self.script_list)
 
     @guarded
     async def create_new_script(
