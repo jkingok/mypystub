@@ -94,9 +94,49 @@ def _toga_app() -> Any:
 
 
 def _set_toga_app(app: Any) -> None:
+    """Make `app` the running Toga app again, in Toga and in its backend.
+
+    Making a ``toga.App`` replaces both ``toga.App.app`` and the backend's
+    own record of its app (toga_iOS's ``App.app``, which the scene delegate
+    uses). Left in place, Toga's dialogs look for a main window on an app
+    that never made one.
+    """
     toga = sys.modules.get("toga")
     if app_class := getattr(toga, "App", None):
         app_class.app = app
+    impl = getattr(app, "_impl", None)
+    if impl is not None and hasattr(type(impl), "app"):
+        type(impl).app = impl
+
+
+def _starts_own_app(name: str) -> UnsupportedGui:
+    """The error for code that makes its own Toga app."""
+    return UnsupportedGui(
+        f"{name} starts its own Toga app, which MyPyStub can't host yet. "
+        "GUI scripts can take over the launcher's window instead, with "
+        "main_window.content_stack (see the takeover examples)."
+    )
+
+
+def _keeping_toga_app(name: str, call: Callable[[], Any]) -> Any:
+    """Run `call`; if it made its own Toga app, put the launcher's back.
+
+    Such code (a Briefcase app's ``main().main_loop()``, run as a script) fails
+    or returns with the new app in place, so it ends in :class:`UnsupportedGui`
+    either way, raised from the original error if there was one.
+    """
+    before = _toga_app()
+    try:
+        result = call()
+    except Exception as e:
+        if _toga_app() is not before:
+            _set_toga_app(before)
+            raise _starts_own_app(name) from e
+        raise
+    if _toga_app() is not before:
+        _set_toga_app(before)
+        raise _starts_own_app(name)
+    return result
 
 
 def _looks_like_app(obj: object) -> bool:
@@ -141,30 +181,12 @@ class GuiAdapter(CallAdapter):
     def call(self, obj: Any, reference: Reference) -> Any:
         """Call `obj`; refuse, cleanly, if it made its own Toga app."""
         before = _toga_app()
-        try:
-            result = super().call(obj, reference)
-        except NotRunnable:
-            raise
-        except Exception as e:
-            if _toga_app() is not before:
-                _set_toga_app(before)
-                raise self.unsupported(reference) from e
-            raise
-        if _toga_app() is not before or (
-            _looks_like_app(result) and result is not before
-        ):
-            _set_toga_app(before)
-            raise self.unsupported(reference)
-        return result
-
-    @staticmethod
-    def unsupported(reference: Reference) -> UnsupportedGui:
-        """The error for an entry point that starts its own app."""
-        return UnsupportedGui(
-            f"{reference} starts its own Toga app, which MyPyStub can't host yet. "
-            "GUI entry points can take over the launcher's window instead, with "
-            "main_window.content_stack (see the takeover examples)."
+        result = _keeping_toga_app(
+            str(reference), lambda: super(GuiAdapter, self).call(obj, reference)
         )
+        if _looks_like_app(result) and result is not before:
+            raise _starts_own_app(str(reference))
+        return result
 
 
 ADAPTERS: dict[RunKind, CallAdapter] = {
@@ -382,17 +404,25 @@ class RunContext:
         if self.target.reference:
             reference = Reference.parse(self.target.reference)
             if not reference.attrs:
-                return runpy.run_module(
-                    reference.module, run_name="__main__", alter_sys=True
+                return _keeping_toga_app(
+                    reference.module,
+                    lambda: runpy.run_module(
+                        reference.module, run_name="__main__", alter_sys=True
+                    ),
                 )
             obj = resolve(reference)
             adapter = ADAPTERS.get(self.target.kind, ADAPTERS["other"])
             return {"result": adapter.call(obj, reference)}
-        if self.target.module:
-            return runpy.run_module(
-                self.target.module, run_name="__main__", alter_sys=True
+        if module := self.target.module:
+            return _keeping_toga_app(
+                module,
+                lambda: runpy.run_module(module, run_name="__main__", alter_sys=True),
             )
-        return runpy.run_path(str(self.target.path), run_name="__main__")
+        path = str(self.target.path)
+        return _keeping_toga_app(
+            self.target.path.name,
+            lambda: runpy.run_path(path, run_name="__main__"),
+        )
 
     def close(self) -> None:
         """Restore the snapshot. Safe to call more than once."""
