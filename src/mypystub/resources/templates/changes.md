@@ -1,5 +1,23 @@
 # What's New
 
+## 2026.12.4.1 (2026-12-04)
+
+### New
+
+- New › From AI: choose the skill to follow (a script or web page, or a Briefcase project), and **Share skill** gives it as a file to an assistant that takes files. The skills are also in a **Skills** folder in the Files app.
+- MyPyStub follows dark mode better. On Android, Help, About and the other in-app pages switch to dark colours, and on Android and macOS the list icons stay visible on a dark background.
+- On iPhone and iPad, a Back button now appears at the top left whenever there is somewhere to go back to, as Android's Back does: up a folder, out of a screen, or to the tab you were on before. On both, screens no longer show a second Back button of their own, which leaves more room.
+- Share files and folders to MyPyStub from another app on iOS. They show the same preview as Paste, and Import adds them to the top of Documents.
+- **New** now makes folders too: choose **Folder** beside Script and Project, so the separate New Folder button is gone. Where nothing can be added, such as in Examples, the New and Paste row is hidden instead of greyed out, giving the list more room.
+- A folder's README now shows as a row just below **..**, so it's easy to spot. Tap it to read it.
+- Each folder in **Examples** now has its own README describing what's in it.
+
+### Fixed
+
+- On iPhone and iPad, **Open Documents in Files** opens the app's folder again, instead of only switching to Files.
+- On iOS, content now stays clear of the notch and Dynamic Island after turning the phone to landscape, without relying on a hidden helper window. The Help tab no longer leaves a blank gap under its pages for the share buttons, which now appear side by side only on the About page.
+- A script that starts its own Toga app (as a Briefcase app's main file does) now ends with a clear "Can't Run" message, instead of breaking every dialog afterwards.
+
 ## 2026.12.1.2 (2026-12-01)
 
 ### New
@@ -184,10 +202,3 @@
 - The Setup menu fills the screen the first time you open it, instead of staying narrow and to the left.
 - Following a security review, a `patch_app.py` file in your MyPyStub folder is no longer run automatically at launch. It now appears in the list and runs like any other script, so no file can take over the app before you tap it.
 - **Paste** now works with a file copied in the Files app, which used to say there was nothing to paste. If you copy a folder, or don't allow pasting, it tells you what to do.
-
-## 2026.11.3.2 (2026-11-03)
-
-### New
-
-- The Help tab has a What's New page, which opens the first time you start a new version.
-- The About page has a Source link to the code for the version you're running, and web links there open in your browser.
