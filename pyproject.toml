@@ -318,6 +318,13 @@ info."UIFileSharingEnabled" = true
 # Allow opening documents in place
 info."LSSupportsOpeningDocumentsInPlace" = true
 
+# Share to MyPyStub: the Share Sheet (and Files' Share and Open In) offers the
+# app any file or folder, as an alternate to the type's own app. iOS opens
+# the app with it, and it's previewed as a Paste into Documents (ui_received).
+info."CFBundleDocumentTypes" = [
+    { CFBundleTypeName = "File or folder", CFBundleTypeRole = "Viewer", LSHandlerRank = "Alternate", LSItemContentTypes = ["public.item", "public.data", "public.content", "public.folder"] },
+]
+
 # Web apps are served from 127.0.0.1 and shown in a web view
 info."NSAppTransportSecurity" = { NSAllowsLocalNetworking = true }
 

@@ -142,6 +142,19 @@ def test_a_vanished_folder_gives_its_nearest_surviving_parent(
     assert p.category == "Documents" and p.subfolder == Path(expected)
 
 
+def test_a_launch_to_open_a_shared_item_resumes_the_place_but_asks_nothing(
+    app: toga.App, docs: Path, state_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shared item's preview comes next, in the folder put back (#391)."""
+    monkeypatch.setattr(toga.App, "user_documents_dir", docs, raising=False)
+    write_state(state_path, category="Documents", folder="a", running="top.py")
+    p = launch(app, monkeypatch)
+    calls = Calls(p, monkeypatch)
+    run(app, p.start_session(ask=False))
+    assert p.category == "Documents" and p.subfolder == Path("a")
+    assert calls.asked == [] and calls.ran == [] and calls.quick_start_offered == 0
+
+
 def test_a_different_app_version_does_not_resume(
     app: toga.App, docs: Path, state_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

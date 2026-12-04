@@ -174,7 +174,7 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
             "help_page": str(self.help_selection.value),
         }
 
-    async def start_session(self, allow_resume: bool = True) -> None:
+    async def start_session(self, allow_resume: bool = True, ask: bool = True) -> None:
         """At launch: look as if the app resumed (#188), else offer the Quick Start.
 
         `allow_resume` is False when the start already chose a tab itself: the
@@ -182,6 +182,8 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
         update. The saved state is for one version of the app and is ignored
         for any other. If a script was running when the app was ended, ask
         whether to run it again, once, and then skip the Quick Start question.
+        `ask` False puts things back but asks neither, as when something shared
+        to the app launched it: its preview comes next.
         """
         version = str(self.app.version or "")
         state = None
@@ -192,6 +194,8 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
             self.apply_resume(state)
         self.resume_ready = True
         self.remember()  # this launch's state, without the running script
+        if not ask:
+            return
         if state is not None and state.running:
             asked = await self.offer_rerun(state)
         if not asked:

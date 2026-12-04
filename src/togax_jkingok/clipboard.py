@@ -39,9 +39,10 @@ PASTE_TIMEOUT = 120.0
 
 @dataclass(frozen=True)
 class Text:
-    """Copied text."""
+    """Copied text, and the name its app suggested for it, if any."""
 
     text: str
+    name: str | None = None
 
 
 @dataclass(frozen=True)

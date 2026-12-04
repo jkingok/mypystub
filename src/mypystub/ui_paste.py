@@ -1,4 +1,14 @@
-"""Paste: add a copied file, archive or script to the folder being browsed."""
+"""Paste, and Share to MyPyStub: add a file, folder, archive or text to Documents.
+
+Both end in one preview (:meth:`PasteMixin.preview_item`), given a
+:mod:`togax_jkingok.incoming` item. Paste reads it from the pasteboard. Share
+to MyPyStub receives it from another app (iOS's Share Sheet or Open In): the
+iOS main window hands it to :mod:`togax_jkingok.incoming`, whose handler is
+:meth:`PasteMixin.on_shared`. Either way it goes into the folder of Documents
+the list is showing (the one open, or the one Resume put back at launch),
+or the top of Documents where nothing writable is showing (the categories,
+or a bundled example).
+"""
 
 from __future__ import annotations
 
@@ -13,9 +23,31 @@ from zipfile import BadZipFile
 
 import toga
 
+from togax_jkingok import clipboard, incoming
+
 from . import archive_preview, info_pages, paste_import, prompts, text_kinds
 from .errors import guarded
 from .ui_base import PrototypeBase
+
+SHARED_TITLE = "Shared to MyPyStub"
+BUSY_MESSAGE = (
+    "{name} was shared to MyPyStub, but something else is open. Finish it, "
+    "then share again."
+)
+
+
+def item_kind(item: incoming.Received) -> tuple[str, str]:
+    """An item as the preview's ``(kind, value)``: file, folder or text."""
+    if isinstance(item, incoming.Folder):
+        return ("folder", str(item.path))
+    if isinstance(item, clipboard.File):
+        return ("file", str(item.path))
+    return ("text", item.text)
+
+
+def item_name(item: incoming.Received) -> str:
+    """How a message names the item."""
+    return "Some text" if isinstance(item, clipboard.Text) else item.path.name
 
 
 class PasteMixin(PrototypeBase):
@@ -33,6 +65,9 @@ class PasteMixin(PrototypeBase):
         # Pasted text's offered name, fixed when Paste was pressed, so the
         # preview and the name prompt agree however long the preview stays up
         self._pending_stem: str | None = None
+        # Whether the item being previewed was shared from another app, not
+        # pasted: its dialogs then say "Shared", not "Pasted"
+        self._pending_shared = False
         # What pasted text was taken to be (None: unsure), worked out once per paste
         self._pending_kind: text_kinds.TextKind | None = None
         self._kind_known = False
@@ -83,20 +118,88 @@ class PasteMixin(PrototypeBase):
             )
             return
         kind, value = content
-        folder = self.get_current_dir()
+        if kind == "text":
+            self.preview_item(clipboard.Text(value, bridge.suggested_name()))
+        else:
+            self.preview_item(clipboard.File(Path(value)))
+
+    def listen_for_shared(self) -> None:
+        """Receive what's shared to the app from now on (and what's waiting)."""
+        incoming.on_receive(self.on_shared)
+
+    def on_shared(self, item: incoming.Received) -> object:
+        """incoming's handler: preview `item` once the event loop is free."""
+        return asyncio.ensure_future(self.receive_shared(item))
+
+    def busy_for_shared(self) -> bool:
+        """Whether a run or a screen (a preview, an editor…) is in the way."""
+        return bool(
+            getattr(self, "running", False)
+            or self.screen_bases
+            or self._pending_import is not None
+        )
+
+    @guarded
+    async def receive_shared(self, item: incoming.Received) -> None:
+        """Preview what another app shared, unless something else is open."""
+        if self.busy_for_shared():
+            await self.info(BUSY_MESSAGE.format(name=item_name(item)), SHARED_TITLE)
+            return
+        self.preview_item(item, shared=True)
+
+    def import_title(self, done: bool = False) -> str:
+        """The title of the previewed item's dialogs: Paste or Share, or done."""
+        if self._pending_shared:
+            return "Shared" if done else SHARED_TITLE
+        return "Pasted" if done else "Paste"
+
+    def go_to_item_folder(self) -> None:
+        """Show the folder an item goes into.
+
+        The folder of Documents being browsed, when there is one (a project
+        or zipapp open to its entry points is closed, back to its folder);
+        otherwise the top of Documents.
+        """
+        if self.category == "Documents":
+            if self.package_dir is None:
+                return
+            self.package_dir = None
+        else:
+            self.show_category("Documents")
+        self.reload_menu(self.script_list)
+
+    def preview_item(self, item: incoming.Received, shared: bool = False) -> None:
+        """Show the List at `item`'s folder, then its preview: Cancel or Import.
+
+        `shared` is True for an item shared from another app, False for Paste.
+        """
+        self._pending_shared = shared
+        self.go_to_item_folder()
+        if self.tabs is not None:
+            self.tabs.current_tab = "List"
+        kind, value = item_kind(item)
         self._kind_known = False  # pasted text isn't always Python (#333)
-        self._pending_suggestion = bridge.suggested_name() if kind == "text" else None
+        self._pending_suggestion = (
+            item.name if isinstance(item, clipboard.Text) else None
+        )
         self._pending_stem = (
             paste_import.suggested_stem(self._pending_suggestion, datetime.now())
             if kind == "text"
             else None
         )
         screen_title, body, can_import = self.import_preview(kind, value)
-        self._pending_import = (kind, value, folder)
+        self._pending_import = (kind, value, self.get_current_dir())
         self.show_import_preview(screen_title, body, can_import)
 
     def import_preview(self, kind: str, value: str) -> tuple[str, str, bool]:
-        """A paste's screen title, Info HTML, and whether it can be imported."""
+        """A paste's screen title, Info HTML, and whether it can be imported.
+
+        `kind` is ``"file"``, ``"text"``, or ``"folder"`` (only something shared
+        to the app is a folder: a copied one can't be pasted).
+        """
+        if kind == "folder":
+            path = Path(value)
+            return path.name, archive_preview.folder_info_html(path, path.name), True
         if kind != "file":
             stem = self.pasted_text_stem()
             detected = self.pasted_text_kind(value)
@@ -104,7 +207,7 @@ class PasteMixin(PrototypeBase):
                 # Not a script, or not sure: say what it looks like (#333)
                 ext = (detected or text_kinds.PLAIN).extension
                 return (
-                    "Paste",
+                    self.import_title(),
                     info_pages.pasted_text_info(
                         detected.label if detected else None, value, f"{stem}{ext}"
                     ),
@@ -112,7 +215,7 @@ class PasteMixin(PrototypeBase):
                 )
             # The Info page the script will have once it is imported (#189)
             return (
-                "Paste",
+                self.import_title(),
                 info_pages.script_info_from_source(value, stem, f"{stem}.py"),
                 True,
             )
@@ -188,16 +291,19 @@ class PasteMixin(PrototypeBase):
             return
         kind, value, folder = pending
         try:
-            if kind == "file":
+            if kind == "folder":
+                added = paste_import.place_folder(Path(value), folder)
+            elif kind == "file":
                 added = await self.paste_file(Path(value), folder)
             else:
                 added = await self.paste_text(value, folder)
         except (OSError, ValueError, tarfile.TarError, BadZipFile) as error:
-            await self.error(f"Couldn't paste: {error}", "Paste")
+            verb = "import" if self._pending_shared else "paste"
+            await self.error(f"Couldn't {verb}: {error}", self.import_title())
             return
         if added is not None:
             self.reload_menu(self.script_list)
-            await self.info(self.pasted_message(added), "Pasted")
+            await self.info(self.pasted_message(added), self.import_title(done=True))
 
     @staticmethod
     def pasted_message(added: paste_import.Imported) -> str:
@@ -265,7 +371,7 @@ class PasteMixin(PrototypeBase):
             label = f"Name for the pasted text (saved as {detected.extension})"
             suggestion = suggestion.removesuffix(detected.extension)
         while True:
-            typed = await self.ask_text("Paste", label, suggestion)
+            typed = await self.ask_text(self.import_title(), label, suggestion)
             if typed is None:
                 return None
             if detected is text_kinds.PYTHON:
@@ -278,5 +384,5 @@ class PasteMixin(PrototypeBase):
                 name = paste_import.clean_text_name(typed, detected.extension)
             if name is not None:
                 break
-            await self.info("Enter a file name.", "Paste")
+            await self.info("Enter a file name.", self.import_title())
         return paste_import.import_text(text, name, folder)

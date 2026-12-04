@@ -18,7 +18,7 @@ from typing import Any, cast
 
 import toga
 
-from togax_jkingok import back
+from togax_jkingok import back, incoming
 
 from . import datafolder, hooks, logfile, skills_folder, ui
 
@@ -177,6 +177,9 @@ class MyApp(toga.App):
             if fresh:
                 p.apply_log_policy()  # Preserve Logs off: start with an empty log
             tab = p.choose_start_tab()
+            # Something shared to the app launched it: resume the place it
+            # lands in, but ask nothing (no rerun, no Quick Start) over it
+            shared = incoming.has_pending()
             if fresh:
                 # Resume where the user was, or offer the Quick Start, once the
                 # window is up (startup shows it in its finally), so a dialog
@@ -184,9 +187,11 @@ class MyApp(toga.App):
                 # itself (a new user, or a new version) doesn't resume.
                 app.loop.call_soon(
                     lambda: app.loop.create_task(
-                        p.start_session(allow_resume=tab == "List")
+                        p.start_session(allow_resume=tab == "List", ask=not shared)
                     )
                 )
+            # Previews what's shared to the app (and anything already waiting)
+            app.loop.call_soon(p.listen_for_shared)
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
             app.loop.create_task(mw.dialog(toga.ErrorDialog("Error Occurred", str(e))))
