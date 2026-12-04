@@ -1,4 +1,4 @@
-"""Android's Back through Toga's back_callback (ui_back), with stand-ins for it.
+"""Android's Back through Toga's back_callback (ui_back and togax back).
 
 Toga's callback starts disabled, and Android has to know before Back is
 pressed whether the app will take it, for predictive back. So the launcher
@@ -17,8 +17,9 @@ pytest.importorskip("toga_dummy")
 
 import toga
 
-from mypystub import ui, ui_back
+from mypystub import ui
 from tests.support_ui import fresh_stack, run
+from togax_jkingok import _android_back, back
 
 
 class Callback:
@@ -50,11 +51,19 @@ def fake_impl() -> Any:
 @pytest.fixture
 def android(app: toga.App, monkeypatch: pytest.MonkeyPatch) -> Any:
     """The app's implementation, as BackApp on Android would be."""
+    monkeypatch.setattr(back, "PLATFORM", "android")
     fake = fake_impl()
     impl = app._impl  # pyright: ignore[reportAttributeAccessIssue]
     for name in ("back_callback", "native", "HANDLES_BACK"):
         monkeypatch.setattr(impl, name, getattr(fake, name), raising=False)
     return impl
+
+
+@pytest.fixture(autouse=True)
+def no_handler(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test starts with no Back handler, as the module keeps one."""
+    monkeypatch.setattr(back, "_app", None)
+    monkeypatch.setattr(back, "_handlers", [])
 
 
 def settle(app: toga.App) -> None:
@@ -141,14 +150,15 @@ def test_can_go_back_matches_handle_back(proto: ui.Prototype, app: toga.App) -> 
 
 
 def test_answer_back_runs_the_handler(android: Any) -> None:
-    ui_back.answer_back(android, lambda: True)
+    _android_back.answer(android, lambda: True)
     assert android.native.getOnBackPressedDispatcher().defaults == 0
 
 
 @pytest.mark.parametrize("handler", [None, lambda: False, lambda: 1 / 0])
 def test_a_declined_back_falls_through_to_android(android: Any, handler: Any) -> None:
     android.back_callback.enabled = True
-    ui_back.answer_back(android, handler)
+    back.add_handler(object(), lambda: True, handler)
+    _android_back.answer(android, back.go_back)
     assert android.native.getOnBackPressedDispatcher().defaults == 1
     assert android.back_callback.enabled is False
 
@@ -156,7 +166,7 @@ def test_a_declined_back_falls_through_to_android(android: Any, handler: Any) ->
 def test_register_android_back_subclasses_togas_app(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The class is registered as Toga's App, and sends Back to the launcher."""
+    """The class is registered as Toga's App, and sends Back to the handler."""
 
     class AndroidApp:
         def __init__(self) -> None:
@@ -175,14 +185,12 @@ def test_register_android_back_subclasses_togas_app(
         return lambda cls: registered.setdefault(name, cls)
 
     monkeypatch.setattr(toga, "register_impl", register_impl)
-    ui_back.register_android_back()
+    monkeypatch.setattr(back, "PLATFORM", "android")
+    assert back.prepare()
     impl = registered["App"]()
     assert isinstance(impl, AndroidApp) and impl.HANDLES_BACK
     calls: list[str] = []
-    proto = types.SimpleNamespace(
-        handle_back=lambda: calls.append("back") or True,
-        update_back=lambda: calls.append("update"),
-    )
-    impl.interface = types.SimpleNamespace(proto=proto)
+    back.add_handler(object(), lambda: True, lambda: calls.append("back") or True)
     impl.android_handleOnBackPressed()
-    assert calls == ["back", "update"]
+    assert calls == ["back"]
+    assert impl.native.getOnBackPressedDispatcher().defaults == 0

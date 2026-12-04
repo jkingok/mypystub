@@ -134,9 +134,7 @@ class ActionsMixin(PasteMixin):
             toga.Column(
                 margin=8,
                 children=[
-                    toga.Row(
-                        children=[toga.Button("Cancel", on_press=self.cancel_new)]
-                    ),
+                    *self.back_row(self.cancel_new, "Cancel"),
                     toga.Label("Name"),
                     toga.Box(children=[self.new_name]),
                     toga.Label(
@@ -159,6 +157,7 @@ class ActionsMixin(PasteMixin):
                     ),
                 ],
             ),
+            on_back=self.cancel_new,
         )
 
     @guarded
@@ -187,7 +186,7 @@ class ActionsMixin(PasteMixin):
             toga.Column(
                 margin=8,
                 children=[
-                    toga.Row(children=[toga.Button("Back", on_press=self.cancel_new)]),
+                    *self.back_row(self.cancel_new),
                     toga.Label("What should it do? (optional)"),
                     # In a row, as the Name field is, so it fills the width too
                     toga.Row(flex=1, children=[self.ai_request]),
@@ -213,6 +212,7 @@ class ActionsMixin(PasteMixin):
                     ),
                 ],
             ),
+            on_back=self.cancel_new,
         )
 
     def chosen_skill(self) -> skills_folder.Skill:
@@ -304,7 +304,7 @@ class ActionsMixin(PasteMixin):
             toga.Column(
                 margin=8,
                 children=[
-                    toga.Row(children=[toga.Button("Back", on_press=self.back_new)]),
+                    *self.back_row(self.back_new),
                     toga.Label(f"{new_items.title_of(typed)}: optional details"),
                     *rows,
                     toga.Label(
@@ -316,6 +316,7 @@ class ActionsMixin(PasteMixin):
                     toga.Button(f"Create {kind}", on_press=make),
                 ],
             ),
+            on_back=self.back_new,
         )
 
     @guarded

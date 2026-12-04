@@ -26,14 +26,16 @@ code, and is imported only on that platform, when it's needed.
 Besides widgets, the package wraps platform services an app reaches through
 its UI: :mod:`togax_jkingok.clipboard` reads and writes the clipboard, and
 :mod:`togax_jkingok.share` hands a file to the share sheet (or, on a desktop
-without one, the file manager).
+without one, the file manager). :mod:`togax_jkingok.back` takes Back the way each
+platform has it: Android's system Back, and on iOS a Back button in the
+navigation bar.
 
 On iOS, importing the package registers a MainWindow implementation with Toga
 that makes the window for the app's scene, so its safe area is right in every
 orientation (:mod:`togax_jkingok.scene_window`).
 """
 
-from . import clipboard, share
+from . import back, clipboard, share
 from .collapsible import Collapsible
 from .editable_list import EditableList
 from .labelled import LabelledActivity, LabelledProgress, LabelledSelection
@@ -56,6 +58,7 @@ __all__ = [
     "OrientationBox",
     "SafeArea",
     "SafeColumn",
+    "back",
     "clipboard",
     "refresh_on_new_width",
     "relayout",

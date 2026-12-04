@@ -1,9 +1,9 @@
-"""The system Back button: what it does on each screen (Android).
+"""The system Back button: what it does on each screen (Android and iOS).
 
-On Android the Back gesture or button reaches :meth:`BackMixin.handle_back`
-through Toga's own ``back_callback``, from the App implementation that
-:func:`register_android_back` registers. In the launcher it does what the screen's own
-Back, Cancel or Done does, goes up a level in the list, or back to the tab shown
+The platform part is :mod:`togax_jkingok.back`: on Android the Back gesture or
+button, through Toga's own ``back_callback``; on iOS a Back button in the
+navigation bar. Both reach :meth:`BackMixin.handle_back`, which decides what
+Back means here: what the screen's own Back, Cancel or Done does, goes up a level in the list, or back to the tab shown
 before. When there is nowhere further back, or a prototype is showing, it does
 nothing of its own and Android does its usual thing.
 
@@ -31,61 +31,26 @@ says there is somewhere to go, and :meth:`update_back` sets it again whenever
 what is showing changes: a push or pop of the content stack, a tab shown, or
 the list moving.
 
+iOS has no system Back, so the navigation bar's Back button is shown only while
+:meth:`can_go_back` is true. Where the table says "left to Android", iOS shows
+no button.
+
 Kept to the launcher's own state, so it is tested on desktop.
 """
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable
 from typing import Any
 
 import toga
 
+from togax_jkingok import back
+
 from .ui_base import PrototypeBase
 
-log = logging.getLogger(__name__)
-
-
-def register_android_back() -> None:
-    """Make Toga's Android App send Back to the launcher. Android only.
-
-    Registered before the app is made, so Toga makes this class. The callback
-    stays disabled until the launcher says it has somewhere to go back to.
-    """
-    from toga_android.app import (  # pyright: ignore[reportMissingImports]
-        App as AndroidApp,
-    )
-
-    @toga.register_impl("App")
-    class BackApp(AndroidApp):  # type: ignore[misc, valid-type]
-        """Toga's Android App, answering Back with the launcher's handler."""
-
-        HANDLES_BACK = True  # the launcher may enable back_callback
-
-        def android_handleOnBackPressed(self) -> None:
-            """Back was pressed while the launcher said it would take it."""
-            proto = getattr(self.interface, "proto", None)
-            answer_back(self, proto.handle_back if proto else None)
-            if proto is not None:
-                proto.update_back()
-
-
-def answer_back(impl: Any, handler: Callable[[], bool] | None) -> None:
-    """Run `handler` for Back; if it declines or fails, Android's default runs.
-
-    `impl` is Toga's Android App. Declining shouldn't happen, as the callback
-    is only enabled when there is somewhere to go, but Back must never be
-    dead: step aside, dispatch again, and leave enabling to update_back.
-    """
-    try:
-        handled = bool(handler()) if handler is not None else False
-    except Exception as error:  # noqa: BLE001  (never leave Back dead)
-        log.warning(f"Back handler failed: {error}")
-        handled = False
-    if not handled:
-        impl.back_callback.setEnabled(False)
-        impl.native.getOnBackPressedDispatcher().onBackPressed()
+# Removes the launcher's handler from togax_jkingok.back: one launcher's at a time
+_added: list[Callable[[], None]] = []
 
 
 class BackMixin(PrototypeBase):
@@ -102,7 +67,7 @@ class BackMixin(PrototypeBase):
         del self.tab_history[: -self.TAB_HISTORY]
 
     def update_back(self) -> None:
-        """Enable Android's Back callback if Back has somewhere to go, soon.
+        """Enable Back (Android's callback, iOS's button) if it has a place, soon.
 
         On the next turn of the loop, as a change is reported before it is
         finished (a push reaches the stack before the window shows it).
@@ -113,20 +78,19 @@ class BackMixin(PrototypeBase):
         self.app.loop.call_soon(self.apply_back)
 
     def apply_back(self) -> None:
-        """Enable or disable Android's Back callback for what is showing now.
+        """Enable (Android) or show (iOS) Back for what is showing now.
 
-        Only when the App implementation is ours (see register_android_back):
-        the launcher run inside another app leaves that app's Back alone.
+        :mod:`togax_jkingok.back` does it for the platform, asking
+        :meth:`can_go_back` and doing :meth:`handle_back`, unless a handler a
+        prototype added over ours takes Back first.
         """
         self._back_pending = False
-        impl = getattr(self.app, "_impl", None)
-        callback = getattr(impl, "back_callback", None)
-        if callback is None or not getattr(impl, "HANDLES_BACK", False):
-            return
-        try:
-            callback.setEnabled(self.can_go_back())
-        except Exception as error:  # noqa: BLE001  (Back must keep working)
-            log.warning(f"Couldn't update Back: {error}")
+        if not self._back_added:  # once: a prototype's may stack on it
+            for remove in _added:  # an earlier launcher's (Android remade it)
+                remove()
+            _added[:] = [back.add_handler(self.app, self.can_go_back, self.handle_back)]
+            self._back_added = True
+        back.update()
 
     def can_go_back(self) -> bool:
         """Whether :meth:`handle_back` would take Back now, without doing it."""

@@ -192,9 +192,7 @@ class SetupMixin(PrototypeBase):
         self.setup_activity.update(on=False)
         content = toga.Column(
             children=[
-                toga.Row(
-                    children=[toga.Button("‹ Back", on_press=self.close_setup_page)]
-                ),
+                *self.back_row(self.close_setup_page),
                 self.setup_view,
                 toga.Column(margin=(4, 8), children=actions),
                 self.setup_activity,

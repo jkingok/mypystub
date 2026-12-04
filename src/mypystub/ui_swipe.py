@@ -113,14 +113,7 @@ class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin):
         self.push_screen(
             title,
             toga.Column(
-                children=[
-                    toga.Row(
-                        children=[
-                            toga.Button("‹ Back", on_press=lambda w: self.pop_screen())
-                        ]
-                    ),
-                    view,
-                ]
+                children=[*self.back_row(lambda w=None: self.pop_screen()), view]
             ),
         )
 

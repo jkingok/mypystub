@@ -14,7 +14,7 @@ from typing import Any
 import toga
 from toga.style import Pack
 
-from togax_jkingok import SafeArea, SafeColumn
+from togax_jkingok import SafeArea, SafeColumn, back
 
 from . import (
     datafolder,
@@ -170,6 +170,7 @@ class PrototypeBase:
         # The tabs in the order they were shown, for Back (see BackMixin)
         self.tab_history: list[str] = []
         self._back_pending = False  # an update of Android's Back is due
+        self._back_added = False  # our handler is in togax_jkingok.back
         self._back_watched: list[Any] | None = None  # the stack it follows
         # Toga's swipe actions are the same for every row (#59): swipe left
         # for Info, swipe right for Setup. The mixins that own them set the
@@ -693,6 +694,22 @@ class PrototypeBase:
         stack.append((mw.title, mw.content))
         mw.title = title
         mw.content = content
+
+    def back_row(
+        self, action: Callable[..., Any], text: str = "‹ Back"
+    ) -> list[toga.Widget]:
+        """A screen's own Back button, in a row, unless the platform has one.
+
+        Android's Back and the iOS navigation bar's (togax_jkingok.back) do
+        the screen's Back already, so there the row is left out: a second
+        Back would be redundant, and the row is gone rather than hidden, so it
+        leaves no gap. `text` is the button's ("Cancel" where nothing is made
+        yet). Give the same `action` to push_screen's
+        `on_back`, so the platform's Back does what this button would.
+        """
+        if back.system_back():
+            return []
+        return [toga.Row(children=[toga.Button(text, on_press=action)])]
 
     def apply_window_title(self) -> None:
         """Title the window for the tab showing (#235).

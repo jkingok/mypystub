@@ -89,9 +89,10 @@ class WebMixin(PrototypeBase):
             if console.errors and self.tabs.window is not None:
                 self.tabs.current_tab = "Script"
 
-        top = toga.Row(children=[toga.Button("‹ Back", on_press=guarded(back))])
         self.push_screen(
-            str(row.title), toga.Column(children=[top, view]), on_back=back
+            str(row.title),
+            toga.Column(children=[*self.back_row(guarded(back)), view]),
+            on_back=back,
         )
         console.start(str(row.title))
 
