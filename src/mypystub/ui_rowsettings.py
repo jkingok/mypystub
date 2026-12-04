@@ -32,6 +32,8 @@ class RowSettingsMixin(PrototypeBase):
                 return self.category_dirs()[row.category]
             case "folder":
                 return Path(row.folder)
+            case "readme":
+                return Path(row.readme)
             case "script":
                 return Path(row.entry_point)
             case "project" | "zipapp" | "web" | "package" | "entry":

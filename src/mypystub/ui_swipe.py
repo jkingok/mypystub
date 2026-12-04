@@ -58,6 +58,9 @@ class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin):
         if kind == "up":
             await self.info(row_info.up_info_message(self.up_destination(row)), title)
             return
+        if kind == "readme":
+            self.show_readme(title, Path(row.readme))
+            return
         if kind in ("category", "folder"):
             folder = self.row_path(row)
             assert folder is not None

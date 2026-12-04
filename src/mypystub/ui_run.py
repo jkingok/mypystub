@@ -210,6 +210,11 @@ class RunMixin(NativeMixin, WebMixin):
             self.open_web_app(selected_row)
             return
 
+        # The pinned README row (#399) opens it, as Info does
+        if row_info.row_type(selected_row) == "readme":
+            await self.show_info_for(Path(cast(Any, selected_row).readme))
+            return
+
         if not row_info.runnable(row_info.row_type(selected_row)):
             return
         await self.run_row(selected_row)

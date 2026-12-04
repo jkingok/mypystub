@@ -23,6 +23,7 @@ from . import (
     native,
     prompts,
     resume,
+    row_info,
     runner,
     scan,
     ui_console,
@@ -58,6 +59,9 @@ KIND_ICONS = {
     "zipapp": "zipapp.png",
     "web": "web.png",  # added later; a missing icon file is skipped
 }
+
+# The README row pinned below ".." (#399)
+README_ICON = "interrogation.png"
 
 # Entry points inside a package, by kind. Placeholders until the icons are
 # added: a missing file shows no icon (see bundled_icon).
@@ -600,6 +604,10 @@ class PrototypeBase:
                     "categories": True,
                 }
             ]
+        # The folder's README, pinned below "..", so it's seen on the way in (#399)
+        if readme := row_info.readme_row(self.get_current_dir()):
+            readme["icon"] = self.bundled_icon(README_ICON)
+            list_items.append(readme)
         for proto in self.prototypes_data:
             # The prototype's own icon, if it set one and the file exists. Only
             # this is used as the Script view's splash; the small default icons
