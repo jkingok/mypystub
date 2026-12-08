@@ -122,3 +122,11 @@ iOS permissions the app actually uses.
   and use **Paste** on the List tab), then tap it.
 - Check it both ways: inside MyPyStub (Back shown, returns to the launcher)
   and standalone (Back hidden).
+
+## Version notes
+
+- Only features supported by Toga 0.6.0 or later (and on iOS including
+  Rubicon-ObjC 0.6.0 or later) can be used. Avoid referencing examples
+  from earlier APIs which have been deprecated and removed.
+- Toga uses the Material3 theme on Android and tolerating dark mode is
+  expected.
