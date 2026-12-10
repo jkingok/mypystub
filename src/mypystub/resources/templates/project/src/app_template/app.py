@@ -16,8 +16,6 @@ def build(app: toga.App) -> None:
     window = app.main_window
     assert isinstance(window, toga.MainWindow)
     stack: list[Any] | None = getattr(window, "content_stack", None)
-    if stack is not None:
-        stack.append((window.title, window.content))
 
     def back(widget: toga.Widget) -> None:
         if stack:
@@ -31,8 +29,7 @@ def build(app: toga.App) -> None:
         count.text = f"Pressed {presses[0]} times"
         print(f"Pressed {presses[0]} times")
 
-    window.title = "App Template"
-    window.content = toga.Column(
+    screen = toga.Column(
         margin=8,
         children=[
             toga.Row(
@@ -40,7 +37,7 @@ def build(app: toga.App) -> None:
                     toga.Button(
                         "‹ Back",
                         on_press=back,
-                        visibility="visible" if stack else "hidden",
+                        visibility="visible" if stack is not None else "hidden",
                     )
                 ]
             ),
@@ -49,6 +46,11 @@ def build(app: toga.App) -> None:
             count,
         ],
     )
+    # Kept for Back once the screen is built, so a failed build changes nothing
+    if stack is not None:
+        stack.append((window.title, window.content))
+    window.title = "App Template"
+    window.content = screen
 
 
 def main() -> None:

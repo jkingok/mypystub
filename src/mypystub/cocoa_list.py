@@ -8,22 +8,17 @@ and once a folder has opened the list holds other rows: Setup or Info then
 acted on whatever now has that number, so the categories' and ``..``'s own
 Setup and Info couldn't be reached.
 
-:func:`install` gives Toga a subclass of its table view whose context menu is
-the same one, without the selection. That is how macOS lists usually behave:
-the right-clicked row is outlined, not selected. It reaches into
-``toga_cocoa``, so it does nothing, and says so in the log, if that module no
-longer looks the way it expects; Toga's own behaviour then applies. It only
-works on macOS, where that module exists. (On Android, see android_list.)
+:func:`make_list_class` makes a subclass of Toga's table view whose context
+menu is the same one, without the selection. That is how macOS lists usually
+behave: the right-clicked row is outlined, not selected. The launcher's
+DetailedList (registered by :mod:`cocoa_tint`) uses it. If ``toga_cocoa`` no
+longer looks the way this expects, that DetailedList isn't registered and
+Toga's own behaviour applies. (On Android, see android_list.)
 """
 
 from __future__ import annotations
 
-import logging
 from typing import Any
-
-log = logging.getLogger(__name__)
-
-_installed = False
 
 
 def menu_titles(impl: Any) -> list[tuple[str, str]]:
@@ -39,9 +34,15 @@ def menu_titles(impl: Any) -> list[tuple[str, str]]:
 def make_list_class(module: Any) -> Any:
     """A subclass of Toga's ``TogaList`` whose context menu doesn't select.
 
-    `module` is ``toga_cocoa.widgets.detailedlist``.
+    `module` is ``toga_cocoa.widgets.detailedlist``. AttributeError if Toga's
+    list doesn't have what this menu needs.
     """
     from rubicon.objc import SEL, objc_method  # pyright: ignore[reportMissingImports]
+
+    module.NSMenu  # noqa: B018 (the menu is made from it)
+    for selector in ("primaryActionOnRow:", "secondaryActionOnRow:"):
+        if not module.TogaList.instancesRespondToSelector(SEL(selector)):
+            raise AttributeError(f"TogaList has no {selector}")
 
     class TogaListNoSelect(module.TogaList):  # type: ignore[misc, valid-type, name-defined]
         """Toga's list, with a context menu that leaves the selection alone."""
@@ -65,29 +66,3 @@ def make_list_class(module: Any) -> Any:
             return popup
 
     return TogaListNoSelect
-
-
-def install() -> bool:
-    """Use the replacement table view; False if Toga isn't as expected here.
-
-    Call it before any ``DetailedList`` is made: lists made earlier keep Toga's
-    own. Safe to call again: it only does anything the first time.
-    """
-    global _installed
-    if _installed:
-        return True
-    try:
-        from rubicon.objc import SEL  # pyright: ignore[reportMissingImports]
-        from toga_cocoa.widgets import detailedlist  # pyright: ignore
-
-        for name in ("TogaList", "NSMenu"):
-            getattr(detailedlist, name)
-        for selector in ("primaryActionOnRow:", "secondaryActionOnRow:"):
-            if not detailedlist.TogaList.instancesRespondToSelector(SEL(selector)):
-                raise AttributeError(f"TogaList has no {selector}")
-        detailedlist.TogaList = make_list_class(detailedlist)
-    except (ImportError, AttributeError) as error:
-        log.warning(f"Right-click still selects the row: {error}")
-        return False
-    _installed = True
-    return True

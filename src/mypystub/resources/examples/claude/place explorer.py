@@ -9,8 +9,8 @@
 #   - OpenStreetMap Nominatim to search for places by name
 #   - Open-Meteo to fetch the current weather at a place
 # Shows the place on a native toga.MapView with a pin, and the weather
-# in a WebView card. Stacks onto the running MyPyStub window and holds the
-# script open until Back returns to the launcher.
+# in a WebView card. Stacks onto the running MyPyStub window; the run lasts
+# until Back returns to the launcher.
 #
 # Usage policy: Nominatim asks for a meaningful User-Agent and at most one
 # request per second. This script makes one request per tap, so that is met.
@@ -135,24 +135,24 @@ def build_search_view(on_search, on_back):
         value="Perth, Australia",
         style=Pack(flex=1),
     )
-    status = toga.Label("Enter a place name", style=Pack(padding_top=10))
+    status = toga.Label("Enter a place name", style=Pack(margin_top=10))
     search = toga.Button(
         "Search",
         on_press=lambda w: on_search(query_input.value, status),
-        style=Pack(padding_top=10),
+        style=Pack(margin_top=10),
     )
-    back = toga.Button("Back", on_press=lambda w: on_back(), style=Pack(padding_top=10))
+    back = toga.Button("Back", on_press=lambda w: on_back(), style=Pack(margin_top=10))
     return toga.Box(
         children=[
             toga.Label(
-                "Place explorer", style=Pack(font_weight="bold", padding_bottom=10)
+                "Place explorer", style=Pack(font_weight="bold", margin_bottom=10)
             ),
             query_input,
             search,
             status,
             back,
         ],
-        style=Pack(direction="column", padding=20, flex=1),
+        style=Pack(direction="column", margin=20, flex=1),
     )
 
 
@@ -171,10 +171,10 @@ def build_results_view(places, on_select, on_back):
         style=Pack(flex=1),
     )
     back = toga.Button(
-        "New search", on_press=lambda w: on_back(), style=Pack(padding_top=10)
+        "New search", on_press=lambda w: on_back(), style=Pack(margin_top=10)
     )
     return toga.Box(
-        children=[results, back], style=Pack(direction="column", padding=10, flex=1)
+        children=[results, back], style=Pack(direction="column", margin=10, flex=1)
     )
 
 
@@ -212,13 +212,13 @@ def build_place_view(place, on_back_to_results, on_back_to_launcher, loop):
     threading.Thread(target=load_weather, daemon=True).start()
 
     back_results = toga.Button(
-        "Results", on_press=lambda w: on_back_to_results(), style=Pack(padding_top=5)
+        "Results", on_press=lambda w: on_back_to_results(), style=Pack(margin_top=5)
     )
     back_launcher = toga.Button(
-        "Back", on_press=lambda w: on_back_to_launcher(), style=Pack(padding_top=5)
+        "Back", on_press=lambda w: on_back_to_launcher(), style=Pack(margin_top=5)
     )
     buttons = toga.Box(
-        children=[back_results, back_launcher], style=Pack(direction="row", padding=5)
+        children=[back_results, back_launcher], style=Pack(direction="row", margin=5)
     )
 
     return toga.Box(
@@ -227,7 +227,7 @@ def build_place_view(place, on_back_to_results, on_back_to_launcher, loop):
 
 
 def start_views(window, loop, on_exit):
-    """Show the search view and wire up navigation. on_exit leaves the tool."""
+    """Wire up navigation; the first (search) view. on_exit leaves the tool."""
     state = {"places": []}
 
     def show_search():
@@ -267,23 +267,20 @@ def start_views(window, loop, on_exit):
 
         threading.Thread(target=worker, daemon=True).start()
 
-    show_search()
+    return build_search_view(on_search, on_exit)
 
 
-def startup_into(app, ev):
-    """Runs on the app's loop: push the explorer onto the main window."""
+def startup_into(app):
+    """Runs on the app's loop: show the explorer in the main window."""
     window = app.main_window
-    if window.content:
-        if not hasattr(window, "content_stack"):
-            window.content_stack = []
-        window.content_stack.append((window.title, window.content))
+    content = start_views(window, app.loop, lambda: type(app).unstack_from(app))
+    # Only now that the screen is built, keep the launcher's for Back: a
+    # screen that fails to build leaves the launcher as it was
+    if not hasattr(window, "content_stack"):
+        window.content_stack = []
+    window.content_stack.append((window.title, window.content))
     window.title = "Place Explorer"
-
-    def leave():
-        type(app).unstack_from(app)
-        ev.set()
-
-    start_views(window, app.loop, leave)
+    window.content = content
     if not window.visible:
         window.show()
 
@@ -291,21 +288,16 @@ def startup_into(app, ev):
 def standalone_startup(app):
     """Used when there is no host app: this script owns the whole Toga app."""
     app.main_window = toga.MainWindow(title="Place Explorer")
-    start_views(app.main_window, app.loop, app.exit)
+    app.main_window.content = start_views(app.main_window, app.loop, app.exit)
     app.main_window.show()
 
 
 def main():
     app = toga.App.app
     if app:
-        # Inside MyPyStub: stack onto its loop and hold the script open
-        # until Back returns to the launcher.
-        ev = threading.Event()
-        if app.loop:
-            app.loop.call_soon(lambda: startup_into(app, ev))
-        else:
-            startup_into(app, ev)
-        ev.wait()
+        # Inside MyPyStub: show the screen on the app's loop. The run lasts
+        # until Back takes the screen off the window's content stack.
+        app.loop.call_soon_threadsafe(startup_into, app)
     else:
         # Standalone (e.g. desktop): start our own Toga App.
         toga.App(

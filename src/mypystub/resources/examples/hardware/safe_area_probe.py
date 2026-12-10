@@ -339,13 +339,15 @@ def launcher_window() -> Any:
 def take_over(app: toga.App, window: Any) -> None:
     """Show the probe over the launcher. Runs on the app's main thread."""
     stack = window.content_stack
-    stack.append((window.title, window.content))
 
     def back(widget: toga.Widget | None) -> None:
         window.title, window.content = stack.pop()
 
+    content = build(app, window, back)
+    # Pushed once the probe is built, so a failed build changes nothing
+    stack.append((window.title, window.content))
     window.title = TITLE
-    window.content = build(app, window, back)
+    window.content = content
 
 
 def main() -> None:

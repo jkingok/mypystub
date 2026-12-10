@@ -40,8 +40,11 @@ Pick one; they can't be mixed in one screen.
    - **If it doesn't**, the app is on its own: make a `toga.App` with a
      `startup` that builds the screen, and call its `main_loop()`.
    - **The takeover protocol:** if `main_window` has a `content_stack` (a
-     list), push `(window.title, window.content)` onto it before taking over,
-     show a **Back** button, and on Back pop and restore. Without a
+     list), build your screen first, then push `(window.title, window.content)`
+     onto it and show yours (so a screen that fails to build leaves MyPyStub's
+     as it was), show a **Back** button, and on Back pop and restore. Don't hold
+     `main()` open with a `threading.Event`: the run lasts until your screen is
+     popped. Without a
      `content_stack` there's nothing to go back to: hide Back. The template's
      `app.py` shows how. It is plain Toga, so the app needs no MyPyStub API.
 3. **Web-based ("Positron"):** the UI is HTML, CSS and JavaScript in a
@@ -128,5 +131,12 @@ iOS permissions the app actually uses.
 - Only features supported by Toga 0.6.0 or later (and on iOS including
   Rubicon-ObjC 0.6.0 or later) can be used. Avoid referencing examples
   from earlier APIs which have been deprecated and removed.
+- To change how a Toga widget behaves on one platform, subclass that
+  backend's class and register it with `@toga.register_impl("Name")` before
+  the first one is made. Don't patch `toga_iOS`, `toga_android` or other
+  backend modules or classes in place. Inside MyPyStub, the launcher has
+  already registered a few (iOS `OptionContainer`, `DetailedList` on Android
+  and macOS); yours replaces it for that widget, with Toga's warning, and is
+  undone when the run ends. Subclass Toga's backend class, not the launcher's.
 - Toga uses the Material3 theme on Android and tolerating dark mode is
   expected.

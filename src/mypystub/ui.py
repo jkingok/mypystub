@@ -36,7 +36,6 @@ from .ui_actions import ActionsMixin
 from .ui_back import BackMixin
 from .ui_helpers import (
     create_source_zip,
-    follow_tab_sizes,
     open_share_sheet,
 )
 from .ui_resume import ResumeMixin
@@ -334,12 +333,11 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
     def tab_container(self, *args: Any, **kwargs: Any) -> toga.OptionContainer:
         """The launcher's tabs: Toga's OptionContainer, on iPad as everywhere.
 
-        A tab first shown at 0 by 0 (as iPadOS 26's floating tab bar leaves
-        it) is refreshed again once it has a size; see follow_tab_sizes.
+        On iOS a tab first shown at 0 by 0 (as iPadOS 26's floating tab bar
+        leaves it) is refreshed, and selected again, once it has a size; see
+        ios_tabs.
         """
-        tabs = toga.OptionContainer(*args, **kwargs)
-        follow_tab_sizes(tabs, on_shown=lambda: self.tab_changed(tabs))
-        return tabs
+        return toga.OptionContainer(*args, **kwargs)
 
     def setup_scroll(self) -> toga.ScrollContainer:
         """The Setup tab's menu, which scrolls on small screens."""

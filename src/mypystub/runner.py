@@ -319,6 +319,18 @@ class StdinGuard:
         return getattr(self._stream, name)
 
 
+def _registrations() -> Any:
+    """A snapshot of Toga's registrations, if Toga is in use (impls.Registrations).
+
+    Imported here, not at the top, to keep this module free of Toga imports.
+    """
+    if "toga" not in sys.modules:
+        return None
+    from .impls import Registrations
+
+    return Registrations()
+
+
 class RunContext:
     """Process state for one run, applied on :meth:`open` and undone on :meth:`close`.
 
@@ -370,6 +382,9 @@ class RunContext:
             "path": list(sys.path),
             "modules": set(sys.modules),
             "stdin": sys.stdin,
+            # What the script registers with toga.register_impl lasts for
+            # its run only (see impls.Registrations)
+            "registrations": _registrations(),
             # A script may configure logging (basicConfig and the like): its
             # handlers write to its output, and mustn't outlive it
             "logging": (
@@ -435,6 +450,8 @@ class RunContext:
         os.environ.update(saved["environ"])
         os.chdir(saved["cwd"])
         sys.path[:] = saved["path"]
+        if saved["registrations"] is not None:
+            saved["registrations"].restore()
         handlers, level, last_resort, disabled = saved["logging"]
         logging.root.handlers[:] = handlers
         logging.root.setLevel(level)
@@ -576,6 +593,15 @@ class RunLifetime:
         # content it restores have completed (case F).
         if depth <= self.start_depth:
             self.call_soon_threadsafe(self._finish)
+
+    def abandon(self) -> None:
+        """Stop following this run: :attr:`on_finished` will never be called.
+
+        For a run the user has given up on (it waits forever, for example on
+        main-thread code that raised); its thread can't be stopped.
+        """
+        self._finished = True
+        self.stack.remove_listener(self._on_stack_change)
 
     def _finish(self) -> None:
         if self._finished:

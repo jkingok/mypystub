@@ -219,8 +219,8 @@ class Prototype:
                                                     output_path=self.data_path
                                                     / "catalog.html",
                                                 ),
-                                                self.app.add_background_task(
-                                                    lambda _: setattr(
+                                                self.app.loop.call_soon_threadsafe(
+                                                    lambda: setattr(
                                                         self.app.widgets["web_view"],
                                                         "content",
                                                         (

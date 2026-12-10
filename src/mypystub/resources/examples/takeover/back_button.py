@@ -10,9 +10,8 @@ def take_over(app: toga.App) -> None:
     window = app.main_window
     assert isinstance(window, toga.MainWindow)
     # The launcher's stack of screens: push its screen, so the run ends when
-    # it's popped again
+    # it's popped again (once ours is built, so a failed build changes nothing)
     stack: list[tuple[str, toga.Widget]] = cast(Any, window).content_stack
-    stack.append((window.title, window.content))
 
     def back(widget: toga.Widget) -> None:
         # Restoring the launcher's title and content hands the screen back.
@@ -21,8 +20,7 @@ def take_over(app: toga.App) -> None:
         window.title = title
         window.content = content
 
-    window.title = "Takeover"
-    window.content = toga.Box(
+    screen = toga.Box(
         children=[
             toga.Label("This screen belongs to the prototype."),
             toga.Button("Back", on_press=back),
@@ -30,6 +28,9 @@ def take_over(app: toga.App) -> None:
         direction="column",
         margin=10,
     )
+    stack.append((window.title, window.content))
+    window.title = "Takeover"
+    window.content = screen
 
 
 def main() -> None:

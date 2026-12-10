@@ -401,26 +401,18 @@ class SnakeGame:
 # ---------- MyPyStub integration ----------
 
 
-def open_game(app, window, on_exit):
-    game = SnakeGame(app, window, on_exit)
-    window.title = "Snake"
-    window.content = game.build()
-    return game
-
-
-def startup_into(app, ev):
-    """Runs on the app's loop: push the game onto the main window."""
+def startup_into(app):
+    """Runs on the app's loop: show the game in the main window."""
     window = app.main_window
-    if window.content:
-        if not hasattr(window, "content_stack"):
-            window.content_stack = []
-        window.content_stack.append((window.title, window.content))
-
-    def leave():
-        type(app).unstack_from(app)
-        ev.set()
-
-    open_game(app, window, leave)
+    game = SnakeGame(app, window, lambda: type(app).unstack_from(app))
+    content = game.build()
+    # Only now that the screen is built, keep the launcher's for Back: a
+    # screen that fails to build leaves the launcher as it was
+    if not hasattr(window, "content_stack"):
+        window.content_stack = []
+    window.content_stack.append((window.title, window.content))
+    window.title = "Snake"
+    window.content = content
     if not window.visible:
         window.show()
 
@@ -437,16 +429,9 @@ def standalone_startup(app, **kwargs):
 def main():
     app = toga.App.app
     if app:
-        # Inside MyPyStub: stack onto its loop and hold the script open
-        # until Back returns to the launcher.
-        import threading
-
-        ev = threading.Event()
-        if app.loop:
-            app.loop.call_soon(lambda: startup_into(app, ev))
-        else:
-            startup_into(app, ev)
-        ev.wait()
+        # Inside MyPyStub: show the screen on the app's loop. The run lasts
+        # until Back takes the screen off the window's content stack.
+        app.loop.call_soon_threadsafe(startup_into, app)
     else:
         toga.App(
             "Snake",

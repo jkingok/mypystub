@@ -81,15 +81,12 @@ if __name__ == "__main__":
        assert isinstance(window, toga.MainWindow)
        # MyPyStub keeps a stack of screens; push its screen to go back to
        stack: list[Any] | None = getattr(window, "content_stack", None)
-       if stack is not None:
-           stack.append((window.title, window.content))
 
        def back(widget: toga.Widget) -> None:
            if stack:
                window.title, window.content = stack.pop()
 
-       window.title = "Tip calculator"
-       window.content = toga.Column(
+       screen = toga.Column(
            margin=8,
            children=[
                toga.Button(
@@ -100,6 +97,12 @@ if __name__ == "__main__":
                toga.Label("Hello"),
            ],
        )
+       # Push only once the screen is built: if building fails, MyPyStub's
+       # screen stays as it was, and the run ends with the error
+       if stack is not None:
+           stack.append((window.title, window.content))
+       window.title = "Tip calculator"
+       window.content = screen
 
 
    class Standalone(toga.App):
@@ -182,16 +185,13 @@ if __name__ == "__main__":
        window = app.main_window
        assert isinstance(window, toga.MainWindow)
        stack: list[Any] | None = getattr(window, "content_stack", None)
-       if stack is not None:
-           stack.append((window.title, window.content))
 
        def back(widget: toga.Widget) -> None:
            if stack:
                window.title, window.content = stack.pop()
 
        web = toga.WebView(flex=1)
-       window.title = "Colour picker"
-       window.content = toga.Column(
+       screen = toga.Column(
            children=[
                toga.Button(
                    "‹ Back",
@@ -201,6 +201,10 @@ if __name__ == "__main__":
                web,
            ],
        )
+       if stack is not None:  # pushed once the screen is built
+           stack.append((window.title, window.content))
+       window.title = "Colour picker"
+       window.content = screen
        web.set_content("http://localhost/", PAGE)
 
 
@@ -284,5 +288,12 @@ if __name__ == "__main__":
 - Only features supported by Toga 0.6.0 or later (and on iOS including
   Rubicon-ObjC 0.6.0 or later) can be used. Avoid referencing examples
   from earlier APIs which have been deprecated and removed.
+- To change how a Toga widget behaves on one platform, subclass that
+  backend's class and register it with `@toga.register_impl("Name")` before
+  the first one is made. Don't patch `toga_iOS`, `toga_android` or other
+  backend modules or classes in place. Inside MyPyStub, the launcher has
+  already registered a few (iOS `OptionContainer`, `DetailedList` on Android
+  and macOS); yours replaces it for that widget, with Toga's warning, and is
+  undone when the run ends. Subclass Toga's backend class, not the launcher's.
 - Toga uses the Material3 theme on Android and tolerating dark mode is
   expected.

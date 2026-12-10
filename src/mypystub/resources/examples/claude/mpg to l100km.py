@@ -7,10 +7,8 @@
 # Unit converter: miles per US gallon <-> litres per 100 km.
 #
 # Runs inside the MyPyStub app. It stacks its layout onto the existing main
-# window, using the same content_stack as the launcher, and holds the script
-# open with a threading.Event until the Back button restores the previous view.
-import threading
-
+# window, using the same content_stack as the launcher; the run lasts until
+# the Back button takes it off again.
 import toga
 from toga.style import Pack
 
@@ -35,7 +33,7 @@ def build_layout(on_back):
     """Return the converter widget tree. on_back is called by the Back button."""
     mpg_input = toga.TextInput(placeholder="mpg", style=Pack(flex=1))
     l100_input = toga.TextInput(placeholder="L/100km", style=Pack(flex=1))
-    result = toga.Label("Enter a value in either field", style=Pack(padding_top=10))
+    result = toga.Label("Enter a value in either field", style=Pack(margin_top=10))
 
     # Guard so that setting one field from the other does not loop.
     updating = {"busy": False}
@@ -72,40 +70,35 @@ def build_layout(on_back):
     l100_input.on_change = on_l100_change
 
     title = toga.Label(
-        "Fuel economy converter", style=Pack(font_weight="bold", padding_bottom=10)
+        "Fuel economy converter", style=Pack(font_weight="bold", margin_bottom=10)
     )
     row_mpg = toga.Box(
         children=[toga.Label("mpg", style=Pack(width=80)), mpg_input],
-        style=Pack(direction="row", padding=5),
+        style=Pack(direction="row", margin=5),
     )
     row_l100 = toga.Box(
         children=[toga.Label("L/100km", style=Pack(width=80)), l100_input],
-        style=Pack(direction="row", padding=5),
+        style=Pack(direction="row", margin=5),
     )
-    back = toga.Button("Back", on_press=lambda w: on_back(), style=Pack(padding_top=20))
+    back = toga.Button("Back", on_press=lambda w: on_back(), style=Pack(margin_top=20))
 
     return toga.Box(
         children=[title, row_mpg, row_l100, result, back],
-        style=Pack(direction="column", padding=20, flex=1),
+        style=Pack(direction="column", margin=20, flex=1),
     )
 
 
-def startup_into(app, ev):
-    """Runs on the app's loop: push the converter onto the main window."""
+def startup_into(app):
+    """Runs on the app's loop: show the converter in the main window."""
     window = app.main_window
-    if window.content:
-        if not hasattr(window, "content_stack"):
-            window.content_stack = []
-        window.content_stack.append((window.title, window.content))
+    content = build_layout(on_back=lambda: type(app).unstack_from(app))
+    # Only now that the screen is built, keep the launcher's for Back: a
+    # screen that fails to build leaves the launcher as it was
+    if not hasattr(window, "content_stack"):
+        window.content_stack = []
+    window.content_stack.append((window.title, window.content))
     window.title = "MPG Converter"
-
-    def on_back():
-        # Restore the launcher view, then release the script's wait so the
-        # launcher knows this script has finished.
-        type(app).unstack_from(app)
-        ev.set()
-
-    window.content = build_layout(on_back=on_back)
+    window.content = content
     if not window.visible:
         window.show()
 
@@ -120,14 +113,9 @@ def standalone_startup(app):
 def main():
     app = toga.App.app
     if app:
-        # Running inside MyPyStub: stack onto its loop, then hold this script
-        # open until Back restores the previous view.
-        ev = threading.Event()
-        if app.loop:
-            app.loop.call_soon(lambda: startup_into(app, ev))
-        else:
-            startup_into(app, ev)
-        ev.wait()
+        # Inside MyPyStub: show the screen on the app's loop. The run lasts
+        # until Back takes the screen off the window's content stack.
+        app.loop.call_soon_threadsafe(startup_into, app)
     else:
         # Running standalone (e.g. on the desktop): start our own Toga App.
         app = toga.App(

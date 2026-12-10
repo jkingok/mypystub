@@ -17,8 +17,11 @@ from toga.style import Pack
 from togax_jkingok import SafeArea, SafeColumn, back
 
 from . import (
+    android_list,
+    cocoa_tint,
     datafolder,
     examples_copy,
+    ios_tabs,
     logfile,
     native,
     prompts,
@@ -157,6 +160,7 @@ class PrototypeBase:
         # whether it has taken the window over (then the title is its own)
         self.title_prefix = ""
         self.run_lifetime: Any = None
+        self.run_context: Any = None  # the run's RunContext, to restore if abandoned
         self.run_took_over = False  # sticky for the run, once it pushed a screen
         self.script_activity = tab.activity
         # Category being browsed (None: the list of categories), and the folder
@@ -179,20 +183,11 @@ class PrototypeBase:
         # Toga's swipe actions are the same for every row (#59): swipe left
         # for Info, swipe right for Setup. The mixins that own them set the
         # handlers, as on_select belongs to running and the swipes to Info/Setup.
-        if sys.platform == "android":
-            from . import android_list
-
-            android_list.install()  # a long press must not also run the row
-            from . import android_text_color
-
-            android_text_color.install()  # disabled buttons keep a dim text
-        elif sys.platform == "darwin":
-            from . import cocoa_list
-
-            cocoa_list.install()  # nor a right-click on macOS
-            from . import cocoa_tint
-
-            cocoa_tint.register()  # icons drawn like the row's text
+        # The backend classes the launcher registers with Toga, before it
+        # makes its first list or tabs (each does nothing off its platform)
+        android_list.register()  # a long press must not also run the row
+        cocoa_tint.register()  # nor a right-click; icons drawn like the text
+        ios_tabs.register()  # tabs laid out once UIKit sizes them
         self.script_list = toga.DetailedList(
             on_refresh=self.reload_menu,
             primary_action="Info",

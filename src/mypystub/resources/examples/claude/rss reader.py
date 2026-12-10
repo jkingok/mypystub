@@ -8,8 +8,8 @@
 # RSS / Atom reader for MyPyStub.
 #
 # Flow: enter a feed URL -> list of items -> tap an item -> WebView of its content.
-# Stacks onto the running MyPyStub window and holds the script open with a
-# threading.Event until Back returns to the launcher. Standard library for
+# Stacks onto the running MyPyStub window; the run lasts until Back returns
+# to the launcher. Standard library for
 # fetching and parsing; certifi supplies the CA bundle that iOS lacks.
 import ssl
 import threading
@@ -88,18 +88,18 @@ def build_url_view(on_load, on_back):
         value="https://pythoninsider.blogspot.com/feeds/posts/default",
         style=Pack(flex=1),
     )
-    status = toga.Label("Enter a feed URL", style=Pack(padding_top=10))
+    status = toga.Label("Enter a feed URL", style=Pack(margin_top=10))
     load = toga.Button("Load feed", on_press=lambda w: on_load(url_input.value, status))
-    back = toga.Button("Back", on_press=lambda w: on_back(), style=Pack(padding_top=10))
+    back = toga.Button("Back", on_press=lambda w: on_back(), style=Pack(margin_top=10))
     return toga.Box(
         children=[
-            toga.Label("RSS reader", style=Pack(font_weight="bold", padding_bottom=10)),
+            toga.Label("RSS reader", style=Pack(font_weight="bold", margin_bottom=10)),
             url_input,
             load,
             status,
             back,
         ],
-        style=Pack(direction="column", padding=20, flex=1),
+        style=Pack(direction="column", margin=20, flex=1),
     )
 
 
@@ -124,10 +124,10 @@ def build_list_view(items, on_select, on_back):
         on_select=handle_select,
         style=Pack(flex=1),
     )
-    back = toga.Button("Back", on_press=lambda w: on_back(), style=Pack(padding_top=10))
+    back = toga.Button("Back", on_press=lambda w: on_back(), style=Pack(margin_top=10))
     return toga.Box(
         children=[detailed, back],
-        style=Pack(direction="column", padding=10, flex=1),
+        style=Pack(direction="column", margin=10, flex=1),
     )
 
 
@@ -143,28 +143,21 @@ def build_detail_view(item, on_back):
         f"<h2>{item.title}</h2><p>{item.subtitle}</p>{body}</body></html>",
     )
     back = toga.Button(
-        "Back to list", on_press=lambda w: on_back(), style=Pack(padding_top=10)
+        "Back to list", on_press=lambda w: on_back(), style=Pack(margin_top=10)
     )
     return toga.Box(
         children=[web, back],
-        style=Pack(direction="column", padding=10, flex=1),
+        style=Pack(direction="column", margin=10, flex=1),
     )
 
 
-def startup_into(app, ev):
-    """Runs on the app's loop: push the reader onto the main window."""
+def startup_into(app):
+    """Runs on the app's loop: show the reader in the main window."""
     window = app.main_window
-    if window.content:
-        if not hasattr(window, "content_stack"):
-            window.content_stack = []
-        window.content_stack.append((window.title, window.content))
-    window.title = "RSS Reader"
-
     items_cache = {"items": []}
 
     def back_to_launcher():
         type(app).unstack_from(app)
-        ev.set()
 
     def show_url():
         window.content = build_url_view(on_load, on_back=back_to_launcher)
@@ -193,7 +186,14 @@ def startup_into(app, ev):
 
         threading.Thread(target=worker, daemon=True).start()
 
-    show_url()
+    content = build_url_view(on_load, on_back=back_to_launcher)
+    # Only now that the screen is built, keep the launcher's for Back: a
+    # screen that fails to build leaves the launcher as it was
+    if not hasattr(window, "content_stack"):
+        window.content_stack = []
+    window.content_stack.append((window.title, window.content))
+    window.title = "RSS Reader"
+    window.content = content
     if not window.visible:
         window.show()
 
@@ -201,14 +201,9 @@ def startup_into(app, ev):
 def main():
     app = toga.App.app
     if app:
-        # Running inside MyPyStub: stack onto its loop, then hold this script
-        # open until Back returns to the launcher.
-        ev = threading.Event()
-        if app.loop:
-            app.loop.call_soon(lambda: startup_into(app, ev))
-        else:
-            startup_into(app, ev)
-        ev.wait()
+        # Inside MyPyStub: show the screen on the app's loop. The run lasts
+        # until Back takes the screen off the window's content stack.
+        app.loop.call_soon_threadsafe(startup_into, app)
     else:
         print(
             "RSS reader: run this from MyPyStub, or add a standalone start-up like mpg_to_l100km.py."

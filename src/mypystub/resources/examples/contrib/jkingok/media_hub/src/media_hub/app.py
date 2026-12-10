@@ -25,12 +25,15 @@ class MyApp(toga.App):
         if not app.main_window:
             app.main_window = toga.MainWindow(title=t)
         mw = app.main_window
+        content = state.proto.get_content()
+        # Only now that the layout is built, keep the launcher's for Back: a
+        # layout that fails to build leaves the launcher as it was
         if mw.content:  # pyright: ignore[reportAttributeAccessIssue]
             if not hasattr(mw, "content_stack"):
                 mw.content_stack = []  # pyright: ignore[reportAttributeAccessIssue]
             mw.content_stack.append((mw.title, mw.content))  # pyright: ignore[reportAttributeAccessIssue]
         mw.title = t  # pyright: ignore[reportAttributeAccessIssue]
-        mw.content = state.proto.get_content()  # pyright: ignore[reportAttributeAccessIssue]
+        mw.content = content  # pyright: ignore[reportAttributeAccessIssue]
         if not mw.visible:  # pyright: ignore[reportAttributeAccessIssue]
             mw.show()  # pyright: ignore[reportAttributeAccessIssue]
 

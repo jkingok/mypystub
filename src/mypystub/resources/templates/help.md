@@ -10,8 +10,7 @@ Or a more sophisticated UI using BeeWare's *Toga* can be used.
 _There are some important steps to integrating your own Toga script within the limitations of iOS and Android, so I recommend you start with a template: **New** on the List tab._
 
 Simple scripts _might_ work but long running ones can detect the Toga environment and understand that they are initially on a background thread.
-They can return to the main thread via the `asyncio` features. To gracefully hold control back rather than exiting the background thread early,
-hold it open with a `threading.Event`.
+They can return to the main thread via the `asyncio` features. A script that shows its own screen doesn't need to stay open: once it pushes MyPyStub's screen onto the window's `content_stack`, the run lasts until Back pops it again.
 
 The app is made up of the following views:
 
@@ -99,7 +98,7 @@ A single-file script can do the same in its [inline script metadata](https://pac
 
 Scripts run the way `python script.py` runs them: as `__main__`, with `sys.argv[0]` set to the script and the script's folder importable. A project entry point inside a package runs the way `python -m` would, so relative imports work: `src/<package>/__main__.py` like `python -m <package>`, and `src/<package>/app.py` like `python -m <package>.app`. Put the code that starts your script under `if __name__ == "__main__":`. The launcher no longer calls a `main()` function for you.
 
-A run ends when your script returns. If your script takes over the screen, it must push the launcher onto `main_window.content_stack` and pop it again when the user goes back (the project template does this). The run then ends when it is popped. A takeover that replaces the window content without using the stack can't be detected.
+A run ends when your script returns. If your script takes over the screen, build your screen first, then push the launcher onto `main_window.content_stack` and show yours, and pop it again when the user goes back (the project template does this). The run then ends when it is popped. A takeover that replaces the window content without using the stack can't be detected. An uncaught error from your code, even one raised on the main thread after your script has returned, ends the run as ❌ Failed.
 
 Ways a script can run, each with an example in the Examples category:
 
@@ -114,7 +113,7 @@ Ways a script can run, each with an example in the Examples category:
 - **Zipapps**: a `.pyz` file in your folder is listed like a project. It runs its `__main__.py`, or its entry points if its metadata lists them, and Info shows what its metadata says. It is trusted as it is: nothing is checked or unpacked, and a broken one fails when you run it.
 - **Taking over the screen**: push onto `main_window.content_stack` and pop on Back; nested screens work too, and the run ends back at the launcher (`takeover/back_button.py`, `takeover/nested_takeover.py`).
 
-Each run gets its own `sys.argv`, environment and working directory (the script's folder, or the project folder), and they are restored afterwards. Your own modules are reloaded on the next run, so edits take effect without restarting the app.
+Each run gets its own `sys.argv`, environment and working directory (the script's folder, or the project folder), and they are restored afterwards. So are Toga's widget classes: your script shares the launcher's Toga, including a few fixes the launcher registers with `toga.register_impl` (iPad tabs that lay out when first shown, and lists whose long press or right-click shows the actions without selecting the row). A `register_impl` of your own replaces the launcher's for the same widget (Toga warns, and the last one registered is used), and lasts until your run ends. Your own modules are reloaded on the next run, so edits take effect without restarting the app.
 
 ## Picking up where you left off
 

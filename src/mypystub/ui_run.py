@@ -22,7 +22,7 @@ from . import (
 from . import piplike as pip
 from .errors import guarded
 from .run_settings import quick_start_name
-from .run_status import (  # noqa: F401  (re-exported for callers and tests)
+from .run_status import (  # also re-exported for callers and tests
     DEPENDENCY_FAILED,
     FINISHED,
     LOAD_FAILED,
@@ -72,6 +72,29 @@ class RunMixin(NativeMixin, WebMixin):
         # The script may have retitled the window, with or without a takeover
         self.apply_window_title()
 
+    def abandon_run(self) -> None:
+        """Give up on the run in progress, so that another can start.
+
+        A run that waits forever, such as one whose main-thread setup raised
+        while its body waits for a Back that will never come, would otherwise
+        refuse every later run until the app is ended. Its thread can't be
+        stopped, so it is left behind: the process state is restored, its
+        output is no longer captured, and anything it reports later is
+        ignored (a newer run id).
+        """
+        log.warning(f"Abandoning run {self.run_id} ({self.run_title})")
+        if self.run_lifetime is not None:
+            self.run_lifetime.abandon()
+            self.run_lifetime = None
+        if (context := getattr(self, "run_context", None)) is not None:
+            context.close()
+            self.run_context = None
+        self.script_runner.end_run()
+        self.run_id += 1  # a late finish_run from the old run is ignored
+        self.resume_running = None
+        self.remember()
+        self.end_script(status=STOPPED)
+
     def start(self, context: runner.RunContext) -> None:
         """Run a prototype on the script thread, like ``python script.py``.
 
@@ -90,6 +113,7 @@ class RunMixin(NativeMixin, WebMixin):
             lambda error: self.finish_run(context, error, run_id),
         )
         self.run_lifetime = lifetime
+        self.run_context = context
         self.run_took_over = False
         start_depth = len(stack)
 
@@ -140,6 +164,12 @@ class RunMixin(NativeMixin, WebMixin):
         if run_id != self.run_id:
             log.warning(f"Run {run_id} ended after run {self.run_id} started; ignored")
             return
+        # An error from the script's own code outside its body (a screen that
+        # failed to build on the main thread) fails the run too; it was
+        # already reported, with its dialog, when it was raised
+        reported = error is None and self.script_runner.failure is not None
+        if reported:
+            error = self.script_runner.failure
         self.script_runner.end_run()
         if self.console_widget is not None:
             # The console is read-only again; put its keyboard away too
@@ -150,8 +180,11 @@ class RunMixin(NativeMixin, WebMixin):
         if error is None:
             self.end_script(run_id, status)
             return
-        traceback.print_exception(error)
         self.script_activity.update(status, on=False)
+        if reported:
+            self.end_script(run_id, status)
+            return
+        traceback.print_exception(error)
 
         async def report() -> None:
             title = "Script Failure"
@@ -240,14 +273,25 @@ class RunMixin(NativeMixin, WebMixin):
         """Run a script or project row with the settings saved in its Setup.
 
         Only one at a time (#301): while a run is in progress, from here until
-        end_script (a takeover counts until it's popped), another is refused
-        with an alert, and the Script tab is shown.
+        end_script (a takeover counts until it's popped), the Script tab is
+        shown and the user is asked whether to give up on it (abandon_run) and
+        run this one instead. A Native mode run is refused: it has Stop.
         """
         if self.running:
             if self.tabs.window is not None:
                 self.tabs.current_tab = "Script"
-            await self.info("Another script is already running.", "Already running")
-            return
+            if getattr(self, "native_process", None) is not None:
+                # Native mode's subprocess has its own Stop button
+                await self.info("Another script is already running.", "Already running")
+                return
+            title = getattr(selected_row, "title", "this script")
+            if not await self.ask(
+                "Already running",
+                f"{self.run_title or 'Another script'} is still running. "
+                f"Stop waiting for it and run {title}?",
+            ):
+                return
+            self.abandon_run()
         self.running = True
         try:
             await self._run_row(selected_row)

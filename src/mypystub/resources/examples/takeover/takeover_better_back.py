@@ -29,9 +29,9 @@ def take_over(app: toga.App) -> None:
     window = app.main_window
     assert isinstance(window, toga.MainWindow)
     # The launcher's stack of screens, if there is one: push its screen, so the
-    # run ends when it's popped again. Standalone, keep a stack of our own.
+    # run ends when it's popped again. Standalone, keep a stack of our own. It
+    # is pushed once our screen is built, so a failed build changes nothing.
     stack: list[tuple[str, Any]] = getattr(window, "content_stack", [])
-    stack.append((window.title, window.content))
     platform_back = back is not None and back.system_back()
     remove_handler = None
 
@@ -63,6 +63,7 @@ def take_over(app: toga.App) -> None:
         toga.Label(f"This screen belongs to the prototype.\nGo back with {where}.")
     )
     screen = toga.Column(children=children, margin=10)
+    stack.append((window.title, window.content))
     window.title = "Better Back"
     window.content = screen
 

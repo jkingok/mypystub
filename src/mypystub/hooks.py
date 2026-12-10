@@ -107,7 +107,8 @@ def report_exception(
     The host app's exception hooks write it, so the write itself would be
     the host's. During a run, a traceback through the prototype's code
     is shown in the Script tab too, wherever it was caught: on the script
-    thread, in a main-thread callback, or in Rubicon's run loop.
+    thread, in a main-thread callback, or in Rubicon's run loop, and the run
+    is told it failed (``RunStream.on_failure``).
     """
     text = "".join(traceback.format_exception(exc_type, exc, tb))
     stream = sys.stderr
@@ -115,6 +116,8 @@ def report_exception(
         stream.target.write(text)
         if raised_by_prototype(tb):
             stream.show(text)
+            if stream.on_failure is not None:
+                stream.on_failure(exc)
     else:
         stream.write(text)
 
@@ -366,10 +369,20 @@ class RunStream(io.TextIOBase):
     nothing here: every write goes straight through.
     """
 
-    def __init__(self, target: Any, show: Callable[[str], None]) -> None:
-        """Tee writes to `target` and, for the prototype's, to `show`."""
+    def __init__(
+        self,
+        target: Any,
+        show: Callable[[str], None],
+        on_failure: Callable[[BaseException], None] | None = None,
+    ) -> None:
+        """Tee writes to `target` and, for the prototype's, to `show`.
+
+        `on_failure` is told of an uncaught exception from the prototype's code
+        reported through this stream (see :func:`report_exception`).
+        """
         self.target = target
         self.show = show
+        self.on_failure = on_failure
         self._encoding = getattr(target, "encoding", None) or "utf-8"
         self._errors = getattr(target, "errors", None) or "strict"
         self._line_buffering = False
@@ -523,6 +536,8 @@ class ScriptRunner:
         self._original_streams: tuple[Any, Any] | None = None
         # Whether the current run has shown any output in the Script tab
         self.printed = False
+        # The run's first uncaught error from its own code (see note_failure)
+        self.failure: BaseException | None = None
         # An optional console widget (toga-console's Console) that shows the
         # run's output and answers input() instead of print_field and
         # input_field. Chosen per run by the host app (None: not used).
@@ -542,7 +557,18 @@ class ScriptRunner:
         shown and counted too (#64).
         """
         self.printed = False
+        self.failure = None
         self.hook_builtins()
+
+    def note_failure(self, error: BaseException) -> None:
+        """Remember the run's first uncaught error from its own code.
+
+        One raised outside the script's body, such as in a main-thread
+        callback that builds its screen, doesn't end the body with it; the
+        run still ends as failed (see ``Prototype.finish_run``).
+        """
+        if self.failure is None:
+            self.failure = error
 
     def end_run(self) -> None:
         """Stop capturing output."""
@@ -568,7 +594,7 @@ class ScriptRunner:
         if self._original_streams is None:
             self._original_streams = (sys.stdout, sys.stderr)
             sys.stdout = RunStream(sys.stdout, self.append_to_log)
-            sys.stderr = RunStream(sys.stderr, self.append_error)
+            sys.stderr = RunStream(sys.stderr, self.append_error, self.note_failure)
 
     def unhook_builtins(self) -> None:
         """Restore default terminal behavior."""

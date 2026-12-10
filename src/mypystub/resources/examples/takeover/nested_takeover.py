@@ -11,8 +11,8 @@ def show_level(app: toga.App, level: int) -> None:
     assert isinstance(window, toga.MainWindow)
     # The launcher's stack of screens. Each level pushes the screen it covers and
     # pops it on Back; the run ends when the launcher's own screen is popped.
+    # It pushes once its own screen is built, so a failed build changes nothing.
     stack: list[tuple[str, toga.Widget]] = cast(Any, window).content_stack
-    stack.append((window.title, window.content))
 
     def back(widget: toga.Widget) -> None:
         title, content = stack.pop()
@@ -24,8 +24,10 @@ def show_level(app: toga.App, level: int) -> None:
         children.append(toga.Button("Deeper", on_press=lambda w: show_level(app, 2)))
     children.append(toga.Button("Back", on_press=back))
 
+    screen = toga.Box(children=children, direction="column", margin=10)
+    stack.append((window.title, window.content))
     window.title = f"Level {level}"
-    window.content = toga.Box(children=children, direction="column", margin=10)
+    window.content = screen
 
 
 def main() -> None:

@@ -1,7 +1,7 @@
 """A right-click on a macOS list row shows the actions without selecting it.
 
 The Objective-C subclass itself needs Cocoa, so it is checked on a Mac (see the
-PR); these tests cover what decides the menu and how install() behaves.
+PR); these tests cover what decides the menu and when Toga's list is unexpected.
 """
 
 from __future__ import annotations
@@ -35,58 +35,24 @@ def test_the_menu_has_the_enabled_actions_in_order() -> None:
     assert cocoa_list.menu_titles(impl(False, False)) == []
 
 
-@pytest.fixture
-def fresh(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(cocoa_list, "_installed", False)
-
-
-def test_without_toga_cocoa_it_says_so_and_changes_nothing(
-    fresh: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    monkeypatch.setitem(sys.modules, "toga_cocoa", None)  # import fails
-    monkeypatch.setitem(sys.modules, "toga_cocoa.widgets", None)
-    assert cocoa_list.install() is False
-    assert "Right-click still selects the row" in caplog.text
-    assert cocoa_list._installed is False
-
-
-def test_installing_twice_is_harmless(
-    fresh: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    made: list[Any] = []
-    module = SimpleNamespace(
-        TogaList=SimpleNamespace(instancesRespondToSelector=lambda selector: True),
+def detailedlist(responds: bool) -> Any:
+    """A stand-in ``toga_cocoa.widgets.detailedlist``."""
+    return SimpleNamespace(
+        TogaList=SimpleNamespace(instancesRespondToSelector=lambda selector: responds),
         NSMenu=object(),
     )
-    widgets = SimpleNamespace(detailedlist=module)
-    monkeypatch.setitem(sys.modules, "toga_cocoa", SimpleNamespace(widgets=widgets))
-    monkeypatch.setitem(sys.modules, "toga_cocoa.widgets", widgets)
-    monkeypatch.setitem(sys.modules, "toga_cocoa.widgets.detailedlist", module)
-    monkeypatch.setitem(
-        sys.modules, "rubicon.objc", SimpleNamespace(SEL=lambda name: name)
-    )
-    monkeypatch.setattr(
-        cocoa_list, "make_list_class", lambda m: made.append(m) or "Replacement"
-    )
-    assert cocoa_list.install() is True
-    assert cocoa_list.install() is True
-    assert made == [module] and module.TogaList == "Replacement"
 
 
-def test_an_unexpected_toga_is_left_alone(
-    fresh: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    module = SimpleNamespace(
-        TogaList=SimpleNamespace(instancesRespondToSelector=lambda selector: False),
-        NSMenu=object(),
-    )
-    widgets = SimpleNamespace(detailedlist=module)
-    monkeypatch.setitem(sys.modules, "toga_cocoa", SimpleNamespace(widgets=widgets))
-    monkeypatch.setitem(sys.modules, "toga_cocoa.widgets", widgets)
-    monkeypatch.setitem(sys.modules, "toga_cocoa.widgets.detailedlist", module)
+def test_an_unexpected_toga_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without Toga's action selectors the menu couldn't work, so no class."""
     monkeypatch.setitem(
-        sys.modules, "rubicon.objc", SimpleNamespace(SEL=lambda name: name)
+        sys.modules,
+        "rubicon.objc",
+        SimpleNamespace(SEL=lambda name: name, objc_method=lambda f: f),
     )
-    original = module.TogaList
-    assert cocoa_list.install() is False
-    assert module.TogaList is original
+    with pytest.raises(AttributeError, match="primaryActionOnRow:"):
+        cocoa_list.make_list_class(detailedlist(responds=False))
+    module = detailedlist(responds=True)
+    del module.NSMenu
+    with pytest.raises(AttributeError):
+        cocoa_list.make_list_class(module)

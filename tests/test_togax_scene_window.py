@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 
 import pytest
 
+from tests.support_impls import Factory, factory_fixture  # noqa: F401 (fixture)
 from togax_jkingok import safe_area, scene_window
 from togax_jkingok.safe_area import SafeArea
 
@@ -169,25 +170,16 @@ def test_no_scene_if_uikit_refuses(ios: Any, monkeypatch: pytest.MonkeyPatch) ->
     assert ios.connected_scene() is None
 
 
-class FakeFactory:
-    def __init__(self, **loaded: Any) -> None:
-        self.__dict__.update(loaded)
-        self.registered: dict[str, Any] = {}
-
-    def register(self, name: str, impl: type) -> None:
-        self.registered[name] = impl
-        setattr(self, name, impl)
+def test_registered_as_the_main_window(ios: Any, factory: Factory) -> None:
+    assert ios.register() is True
+    assert issubclass(factory.registered["MainWindow"], ios.SceneMainWindow)
 
 
-def test_registered_as_the_main_window(ios: Any) -> None:
-    factory = FakeFactory()
-    assert ios.register(factory) is True
-    assert factory.registered == {"MainWindow": ios.SceneMainWindow}
-
-
-def test_not_registered_once_toga_has_loaded_its_own(ios: Any) -> None:
-    factory = FakeFactory(MainWindow=TogaMainWindow)
-    assert ios.register(factory) is False
+def test_not_registered_once_toga_has_loaded_its_own(
+    ios: Any, factory: Factory
+) -> None:
+    factory.MainWindow = TogaMainWindow  # type: ignore[attr-defined]
+    assert ios.register() is False
     assert factory.registered == {}
 
 

@@ -15,8 +15,8 @@
 #   - OpenStreetMap Nominatim: place search (one request per tap)
 #   - Open-Meteo: current weather
 #
-# Stacks onto the running MyPyStub window and holds the script open until
-# Back returns to the launcher. Also runs standalone (e.g. desktop).
+# Stacks onto the running MyPyStub window; the run lasts until Back returns
+# to the launcher. Also runs standalone (e.g. desktop).
 import html
 import json
 import math
@@ -195,9 +195,9 @@ class Explorer:
             placeholder="Search for a place", style=Pack(flex=1)
         )
         self.search_button = toga.Button(
-            "Search", on_press=self.on_search_press, style=Pack(padding_left=5)
+            "Search", on_press=self.on_search_press, style=Pack(margin_left=5)
         )
-        self.status = toga.Label("Finding your location...", style=Pack(padding=5))
+        self.status = toga.Label("Finding your location...", style=Pack(margin=5))
 
         self.map = toga.MapView(
             location=(DEFAULT_LAT, DEFAULT_LON),
@@ -211,19 +211,19 @@ class Explorer:
         self.my_location_button = toga.Button(
             "My location",
             on_press=self.on_my_location_press,
-            style=Pack(flex=1, padding=5),
+            style=Pack(flex=1, margin=5),
         )
         self.back_button = toga.Button(
-            "Back", on_press=lambda w: self.on_exit(), style=Pack(flex=1, padding=5)
+            "Back", on_press=lambda w: self.on_exit(), style=Pack(flex=1, margin=5)
         )
 
         search_row = toga.Box(
             children=[self.search_input, self.search_button],
-            style=Pack(direction="row", padding=5),
+            style=Pack(direction="row", margin=5),
         )
         buttons = toga.Box(
             children=[self.my_location_button, self.back_button],
-            style=Pack(direction="row", padding=5),
+            style=Pack(direction="row", margin=5),
         )
         self.root = toga.Box(
             children=[search_row, self.status, self.map, self.card, buttons],
@@ -367,19 +367,19 @@ def open_explorer(app, window, on_exit):
     return explorer
 
 
-def startup_into(app, ev):
-    """Runs on the app's loop: push the explorer onto the main window."""
+def startup_into(app):
+    """Runs on the app's loop: show the explorer in the main window."""
     window = app.main_window
-    if window.content:
-        if not hasattr(window, "content_stack"):
-            window.content_stack = []
-        window.content_stack.append((window.title, window.content))
-
-    def leave():
-        type(app).unstack_from(app)
-        ev.set()
-
-    open_explorer(app, window, leave)
+    explorer = Explorer(app, app.loop, lambda: type(app).unstack_from(app))
+    content = explorer.root
+    # Only now that the screen is built, keep the launcher's for Back: a
+    # screen that fails to build leaves the launcher as it was
+    if not hasattr(window, "content_stack"):
+        window.content_stack = []
+    window.content_stack.append((window.title, window.content))
+    window.title = "Place Explorer"
+    window.content = content
+    explorer.start_locate()
     if not window.visible:
         window.show()
 
@@ -394,14 +394,9 @@ def standalone_startup(app):
 def main():
     app = toga.App.app
     if app:
-        # Inside MyPyStub: stack onto its loop and hold the script open
-        # until Back returns to the launcher.
-        ev = threading.Event()
-        if app.loop:
-            app.loop.call_soon(lambda: startup_into(app, ev))
-        else:
-            startup_into(app, ev)
-        ev.wait()
+        # Inside MyPyStub: show the screen on the app's loop. The run lasts
+        # until Back takes the screen off the window's content stack.
+        app.loop.call_soon_threadsafe(startup_into, app)
     else:
         toga.App(
             "Place Explorer",

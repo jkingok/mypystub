@@ -1,4 +1,4 @@
-"""One run at a time (#301): a second run is refused while one is in progress.
+"""One run at a time (#301): a second run waits while one is in progress.
 
 Runs share the process's streams, input hooks, working directory and the Script
 tab, so starting another before the first has ended would mix them up.
@@ -21,7 +21,12 @@ def alerts(proto: ui.Prototype, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     async def info(text: str, title: str | None = None) -> None:
         shown.append(text)
 
+    async def ask(title: str, text: str) -> bool:
+        shown.append("Another script is already running.")
+        return False  # keep waiting for it (see test_ui_runs_abandon)
+
     monkeypatch.setattr(proto, "info", info)
+    monkeypatch.setattr(proto, "ask", ask)
     return shown
 
 

@@ -34,12 +34,12 @@ log = logging.getLogger(__name__)
 _made: set[int] = set()
 
 
-def use_scene_window(factory: Any = None) -> bool:
+def use_scene_window() -> bool:
     """Have new iOS main windows made for the app's scene.
 
     Returns whether it was registered: not off iOS, and not once Toga has
     loaded its own MainWindow (one already exists) or something else has
-    registered one. `factory` is Toga's implementation factory, for tests.
+    registered one.
     """
     if sys.platform != "ios":
         return False
@@ -47,7 +47,7 @@ def use_scene_window(factory: Any = None) -> bool:
         from . import _ios_scene_window
     except ImportError:  # no toga_iOS (an import check pretending to be iOS)
         return False
-    return _ios_scene_window.register(factory)
+    return _ios_scene_window.register()
 
 
 def made_for_scene(window: Any) -> bool:

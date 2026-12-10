@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import toga
-from toga.platform import get_factory
+import toga.platform
 from toga_iOS.libs import (  # pyright: ignore[reportMissingImports]
     UIApplication,
     UIWindow,
@@ -176,15 +176,18 @@ def implementation() -> type:
     return SceneMainWindow
 
 
-def register(factory: Any = None) -> bool:
-    """Register the MainWindow from :func:`implementation`, if it can be.
+def register() -> bool:
+    """Register a MainWindow based on :func:`implementation`, if it can be.
 
     Not once Toga has loaded a MainWindow, which would only affect windows
     made after it with a warning, or something else has registered one.
     """
-    factory = get_factory() if factory is None else factory
-    if "MainWindow" in vars(factory) or not hasattr(factory, "register"):
+    if "MainWindow" in vars(toga.platform.get_factory()):
         log.debug("Main window not made for its scene: Toga's is already in use")
         return False
-    factory.register("MainWindow", implementation())
+
+    @toga.register_impl("MainWindow")
+    class AppMainWindow(implementation()):  # type: ignore[misc, valid-type]
+        """The app's iOS main window: see :func:`implementation`."""
+
     return True

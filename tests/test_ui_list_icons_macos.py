@@ -10,10 +10,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import toga
 
 pytest.importorskip("toga_dummy")
 
 from mypystub import cocoa_tint, ui
+from tests.support_impls import Factory, factory_fixture  # noqa: F401 (fixture)
 from tests.support_ui import ICONS
 
 PNG = ICONS / "folder.png"
@@ -26,16 +28,6 @@ class Image:
         self.path = path
         native = types.SimpleNamespace(ptr=types.SimpleNamespace(value=id(self)))
         self._impl: Any = types.SimpleNamespace(native=native)
-
-
-class Factory:
-    """Toga's implementation factory: what is loaded, and what is registered."""
-
-    def __init__(self) -> None:
-        self.registered: dict[str, type] = {}
-
-    def register(self, name: str, impl: type) -> None:
-        self.registered[name] = impl
 
 
 @pytest.fixture
@@ -62,43 +54,55 @@ def test_no_icon_is_not_marked() -> None:
 
 
 @pytest.mark.usefixtures("macos")
-def test_the_list_is_registered_with_toga(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_list_is_registered_with_toga(
+    monkeypatch: pytest.MonkeyPatch, factory: Factory
+) -> None:
+    @toga.register_impl("DetailedList")
     class TintingDetailedList:
         pass
 
-    monkeypatch.setattr(cocoa_tint, "make_implementation", lambda: TintingDetailedList)
-    factory = Factory()
-    assert cocoa_tint.register(factory)
+    factory.registered.clear()  # registering is what make_implementation does
+    monkeypatch.setattr(
+        cocoa_tint,
+        "make_implementation",
+        lambda: toga.register_impl("DetailedList")(TintingDetailedList),
+    )
+    assert cocoa_tint.register()
     assert factory.registered == {"DetailedList": TintingDetailedList}
 
 
 @pytest.mark.usefixtures("macos")
-def test_not_once_toga_has_loaded_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_not_once_toga_has_loaded_its_own(
+    monkeypatch: pytest.MonkeyPatch, factory: Factory
+) -> None:
     """Registering late would only reach later lists, with Toga's warning."""
-    monkeypatch.setattr(cocoa_tint, "make_implementation", lambda: object)
-    factory = Factory()
+    monkeypatch.setattr(cocoa_tint, "make_implementation", lambda: pytest.fail())
     factory.DetailedList = object  # type: ignore[attr-defined]
-    assert not cocoa_tint.register(factory)
+    assert not cocoa_tint.register()
     assert factory.registered == {}
 
 
 @pytest.mark.usefixtures("macos")
 def test_an_unexpected_toga_is_left_alone(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    monkeypatch: pytest.MonkeyPatch,
+    factory: Factory,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     def missing() -> type:
         raise AttributeError("no TogaDetailedCell")
 
     monkeypatch.setattr(cocoa_tint, "make_implementation", missing)
-    factory = Factory()
-    assert not cocoa_tint.register(factory)
+    assert not cocoa_tint.register()
     assert "List icons not tinted" in caplog.text
 
 
 @pytest.mark.parametrize("platform", ["ios", "android", "linux", "win32"])
-def test_only_on_macos(monkeypatch: pytest.MonkeyPatch, platform: str) -> None:
+def test_only_on_macos(
+    monkeypatch: pytest.MonkeyPatch, factory: Factory, platform: str
+) -> None:
     monkeypatch.setattr(ui.sys, "platform", platform)
-    assert not cocoa_tint.register(Factory())
+    assert not cocoa_tint.register()
+    assert factory.registered == {}
 
 
 @pytest.mark.usefixtures("macos")

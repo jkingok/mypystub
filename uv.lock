@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 
 [[package]]
@@ -845,16 +845,16 @@ dependencies = [
 
 [[package]]
 name = "toga-core"
-version = "0.5.8.dev149+geaa72917f"
-source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=core&rev=claude%2Fproject-thread-uixfl1#eaa72917f5aa752ccd480570b9f994519431b72c" }
+version = "0.5.8.dev173+gecfce18b2"
+source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=core&rev=claude%2Fproject-thread-uixfl1#ecfce18b2f160ff9384c7379b159ec22b082955d" }
 dependencies = [
     { name = "travertino" },
 ]
 
 [[package]]
 name = "toga-dummy"
-version = "0.5.8.dev149+geaa72917f"
-source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=dummy&rev=claude%2Fproject-thread-uixfl1#eaa72917f5aa752ccd480570b9f994519431b72c" }
+version = "0.5.8.dev173+gecfce18b2"
+source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=dummy&rev=claude%2Fproject-thread-uixfl1#ecfce18b2f160ff9384c7379b159ec22b082955d" }
 dependencies = [
     { name = "pillow" },
     { name = "pytest" },
@@ -872,8 +872,8 @@ wheels = [
 
 [[package]]
 name = "travertino"
-version = "0.5.8.dev149+geaa72917f"
-source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=travertino&rev=claude%2Fproject-thread-uixfl1#eaa72917f5aa752ccd480570b9f994519431b72c" }
+version = "0.5.8.dev173+gecfce18b2"
+source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=travertino&rev=claude%2Fproject-thread-uixfl1#ecfce18b2f160ff9384c7379b159ec22b082955d" }
 
 [[package]]
 name = "truststore"
