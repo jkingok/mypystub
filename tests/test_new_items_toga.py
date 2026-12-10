@@ -62,8 +62,8 @@ def test_each_backend_matches(tables: tuple[dict, dict], platform: str) -> None:
 def test_mobile_uses_the_same_briefcase_template(
     tables: tuple[dict, dict], platform: str
 ) -> None:
-    """The template branch carries fixes both need (iOS: Rubicon's run loop;
-    Android: Material 3 colours for dark mode)."""
+    """Both build from the same Briefcase platform template (its release, since
+    0.4.8 has the iOS run-loop and Android Material 3 fixes)."""
     launcher, project = tables
     assert project[platform].get("template_branch") == launcher[platform].get(
         "template_branch"

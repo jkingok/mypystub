@@ -27,7 +27,8 @@ display_name = "App Template"
 entry_point = "src/app_template/__main__.py"
 
 [tool.briefcase]
-project_name = "App Template"
+# A valid distribution name; Briefcase 0.4.8 warns about a title here
+project_name = "app-template"
 bundle = "com.example"
 
 # Toga comes from the same place as MyPyStub's (for now, its git head), so the
@@ -86,11 +87,6 @@ requires = [
 icon = "assets/icons/icon"
 
 [tool.briefcase.app.app_template.iOS]
-# The app runs main() on a thread of its own (so input() can wait for an
-# answer). Rubicon 0.6 needs the GIL released before UIApplicationMain, or that
-# thread waits for the main one; Briefcase's iOS template has that fix on its
-# main branch (briefcase-iOS-Xcode-template#91). Drop this once a release has it.
-template_branch = "main"
 requires = [
     "toga-iOS @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=iOS",
     "std-nslog~=2.0.0; python_version < '3.14'",
@@ -102,11 +98,6 @@ info."LSSupportsOpeningDocumentsInPlace" = true
 info."NSLocalNetworkUsageDescription" = "App Template may connect to devices on your local network."
 
 [tool.briefcase.app.app_template.android]
-# Material 3 dark mode needs colorOnPrimary, or button text is drawn in the
-# theme's dark purple on the teal primary colour. Briefcase's released Android
-# template doesn't set it; the template's main branch does, with night colours
-# (briefcase-android-gradle-template#137). Drop this once Briefcase's release has it.
-template_branch = "main"
 requires = [
     # Listed again, as MyPyStub does, so Android's install takes it from git too
     "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",
