@@ -94,6 +94,11 @@ test_sources = [
     "tests",
 ]
 
+requirement_installer_args = [
+    "--find-links",
+    "./wheelhouse",
+]
+
 requires = [
     "anyio",
     # Reads web apps' page metadata (pure Python, with the stdlib HTML parser)
@@ -116,6 +121,9 @@ requires = [
     "unearth",
     "toga-core @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=core",
     "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",
+    # Extra wheels that we will provide for now
+    "cryptography",
+    "lxml",
 ]
 test_requires = [
     "pytest",

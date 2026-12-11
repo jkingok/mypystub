@@ -51,6 +51,8 @@ var/
 *.egg-info/
 .installed.cfg
 *.egg
+wheelhouse/
+*.whl
 
 # IntelliJ Idea family of suites
 .idea

@@ -384,7 +384,7 @@ private_lane :ios_bootstrap do
   # create installs the code, requirements, support package, stub and resources
   # itself, so an update afterwards would only install them all again.
   sh("rm", "-rf", File.join("..", "build", AppConfig::BRIEFCASE_SLUG, "iOS"))
-  sh("uvx --python 3.15 --directory .. briefcase create ios --no-input")
+  sh("uvx --python 3.15.3 --directory .. briefcase create ios --no-input")
 end
 
 private_lane :update_xcode do
@@ -532,7 +532,7 @@ private_lane :android_bootstrap do
   sh("uv --directory .. run scripts/build_info.py") # branch and commit for About
   # A fresh Gradle project each time, as with iOS
   sh("rm", "-rf", File.join("..", "build", AppConfig::BRIEFCASE_SLUG, "android"))
-  sh("uvx --python 3.15 --directory .. briefcase create android gradle --no-input")
+  sh("uvx --python 3.15.3 --directory .. briefcase create android gradle --no-input")
   # With CHAQUOPY_MAVEN set, a locally built Chaquopy (a newer Python patch
   # release) is used instead; otherwise this does nothing. Only `android local`
   # allows it: check_android_env refuses it for anything that uploads.
@@ -546,8 +546,8 @@ private_lane :android_build do
     stamp_version
     pin_git_requirements
     android_bootstrap
-    sh("uvx --python 3.15 --directory .. briefcase build android --no-input")
-    sh("uvx --python 3.15 --directory .. briefcase package android -p apk --no-input -C build=#{lane_context[:BUILD_NUMBER]}")
+    sh("uvx --python 3.15.3 --directory .. briefcase build android --no-input")
+    sh("uvx --python 3.15.3 --directory .. briefcase package android -p apk --no-input -C build=#{lane_context[:BUILD_NUMBER]}")
   ensure
     sh("git -C .. checkout -- pyproject.toml uv.lock")
   end
