@@ -21,7 +21,7 @@ dependencies = [
     "resolvelib",
     "tomlkit",
     # Setup's Experimental Console (pure Python; no PyPI release yet)
-    "toga-console @ file:///Users/joshua/Documents/toga-console",
+    "toga-console @ git+https://github.com/jkingok/beeware-toga-console@testing/break-pin",
     "unearth",
 ]
 
@@ -117,7 +117,7 @@ requires = [
     "resolvelib",
     "tomlkit",
     # Setup's Experimental Console (pure Python; no PyPI release yet)
-    "toga-console @ file:///Users/joshua/Documents/toga-console",
+    "toga-console @ git+https://github.com/jkingok/beeware-toga-console@testing/break-pin",
     "unearth",
     "toga-core @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=core",
     "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",

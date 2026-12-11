@@ -463,7 +463,7 @@ requires-dist = [
     { name = "pygments" },
     { name = "python-magic-pure", git = "https://github.com/jkapelner/python-magic-pure?rev=5a40cd3" },
     { name = "resolvelib" },
-    { name = "toga-console", directory = "/Users/joshua/Documents/toga-console" },
+    { name = "toga-console", git = "https://github.com/jkingok/beeware-toga-console?rev=testing%2Fbreak-pin" },
     { name = "tomlkit" },
     { name = "unearth" },
 ]
@@ -837,41 +837,15 @@ wheels = [
 
 [[package]]
 name = "toga-console"
-source = { directory = "/Users/joshua/Documents/toga-console" }
+version = "0.1.dev28+g6ad617073"
+source = { git = "https://github.com/jkingok/beeware-toga-console?rev=testing%2Fbreak-pin#6ad617073918a1a50d158107cbaae58b0b4a929c" }
 dependencies = [
     { name = "toga-core" },
 ]
 
-[package.metadata]
-requires-dist = [{ name = "toga-core", specifier = ">=0.5.7" }]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "briefcase" },
-    { name = "coverage" },
-    { name = "coverage-conditional-plugin" },
-    { name = "pre-commit", specifier = "==4.7.0" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "toga-dummy", specifier = ">=0.5.7" },
-    { name = "towncrier", specifier = "==26.9.0" },
-    { name = "tox-uv", specifier = "==1.37.10" },
-]
-pre-commit = [{ name = "pre-commit", specifier = "==4.7.0" }]
-setuptools-scm = [{ name = "setuptools-scm", specifier = "==10.3.4" }]
-test = [
-    { name = "coverage" },
-    { name = "coverage-conditional-plugin" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "toga-dummy", specifier = ">=0.5.7" },
-]
-towncrier = [{ name = "towncrier", specifier = "==26.9.0" }]
-tox = [{ name = "tox-uv", specifier = "==1.37.10" }]
-
 [[package]]
 name = "toga-core"
-version = "0.5.8.dev173+gecfce18b2"
+version = "0.6.1.dev11+gecfce18b2"
 source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=core&rev=claude%2Fproject-thread-uixfl1#ecfce18b2f160ff9384c7379b159ec22b082955d" }
 dependencies = [
     { name = "travertino" },
@@ -879,7 +853,7 @@ dependencies = [
 
 [[package]]
 name = "toga-dummy"
-version = "0.5.8.dev173+gecfce18b2"
+version = "0.6.1.dev11+gecfce18b2"
 source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=dummy&rev=claude%2Fproject-thread-uixfl1#ecfce18b2f160ff9384c7379b159ec22b082955d" }
 dependencies = [
     { name = "pillow" },
@@ -898,7 +872,7 @@ wheels = [
 
 [[package]]
 name = "travertino"
-version = "0.5.8.dev173+gecfce18b2"
+version = "0.6.1.dev11+gecfce18b2"
 source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=travertino&rev=claude%2Fproject-thread-uixfl1#ecfce18b2f160ff9384c7379b159ec22b082955d" }
 
 [[package]]
