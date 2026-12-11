@@ -1,5 +1,16 @@
 # What's New
 
+## 2026.12.11.1 (2026-12-11)
+
+### New
+
+- A script whose screen fails to build now ends its run with ❌ and the error, instead of staying "running". If a script is still running for another reason, running another asks whether to stop waiting for it, so you no longer have to end the app.
+- I now provide cryptography and lxml wheels to both iOS and Android on the latest Python version as part of trying to stay up-to-date.
+
+### Fixed
+
+- On Android, a long press on a list row shows Info and Setup again without also running the row.
+
 ## 2026.12.8.1 (2026-12-08)
 
 ### New
@@ -147,32 +158,3 @@
 
 - Check for updates now first asks GitHub whether you are running the latest build of the app. If a newer build is out you're told straight away, with a link to what's new in it; otherwise it goes on to compare Python and the bundled packages as before.
 - Builds for Android are now automated, though they are functionally very incomplete.
-
-## 2026.11.10.1 (2026-11-10)
-
-### New
-
-- The log is now emptied each time the app starts, so it can't keep growing in your Documents folder. If you want to keep it between launches, turn on **Preserve Logs** in Setup.
-- **Clear** on the Logs tab is now **Clear Now**. It empties the log immediately, without restarting the app, after asking first. It works whether or not Preserve Logs is on.
-- The Logs tab now scrolls to the newest line when it reloads, and has a **⤓** button to jump back to it from anywhere in the log. Its buttons are now quiet monochrome symbols: **↻** reloads, **⤓** goes to the newest line and **⌫** clears the log.
-- About's **Source** link now opens the GitHub Release for your build, which shows what changed in it, instead of the code. Each build's What's New text is also posted on its Release.
-- Pasting over a script, zipapp or project that is already there no longer asks to replace it. The new paste keeps the name, so saved settings still apply, and what it replaces is backed up in a `backups` folder beside it (a project folder is zipped). Swipe the row right for Setup and turn on Backup versions, then swipe a backup right to restore it or left to delete it. Pasting identical content changes nothing. A script's Setup screen now scrolls above its buttons, so they stay on screen, and each section (Arguments, Environment, Backup versions) folds away under its own switch.
-- Static web apps: a folder with an `index.html`, or a single `.html` file, now shows in the list and opens in the app, served from the device itself (the server is adapted from Toga's positron-static). Its description and icon come from the page, its web app manifest and its favicon, like a browser would find them; Info shows the details. Back returns to the list; links to other sites open in the browser. Examples include a tip calculator.
-
-### Fixed
-
-- Share sheets fill the width of an iPhone again on iOS 26 and later, instead of opening as a small panel in the corner, and sharing no longer ends the app on iPad. This includes the Share button in the Media Hub example.
-
-## 2026.11.8.1 (2026-11-08)
-
-### New
-
-- Paste now previews a script, project or archive as the same page that Info will show for it afterwards, instead of just the source.
-- Setup has a **Share** button for a script, project or zipapp. A script or zipapp is shared as a file; a project is shared as a zip that Paste on another device unpacks as it was. Your saved arguments and variables are not sent.
-- Setup now has one **Packages** page with the Python version, the packages built into the app, your user packages, aliases, and a single **Check for updates** that covers both your packages and the app's health. App health is no longer a separate page, and About no longer lists packages (the report you can share from About still does).
-- Setup's Environment now lists the variables iOS already sets for the app, marked "from the system". They are hidden until you turn on **Show inherited variables** (the choice applies on every Setup screen), each row says where its value comes from before the value, and the new **ⓘ** button shows a whole value, such as a long PATH. Edit one to override it (even to blank), delete the override to bring the system's value back, or use the new ⊘ button to unset a variable so it doesn't exist at all when a script runs. The same works in each script's own Setup.
-- The app now puts you back where you were after iOS ends it in the background: the same tab, the folder you were browsing, the Setup page that was open, and the Help page showing. If a script was running you are asked whether to run it again. It does nothing after an update, and you can turn it off with **Resume where I left off** in Setup. A new example, `basics/resume_counter.py`, shows how a script can do the same.
-
-### Fixed
-
-- On iPhone, choosing the Logs tab shows the logs straight away, instead of an empty page until you press Reload.
