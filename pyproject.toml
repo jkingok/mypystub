@@ -143,6 +143,8 @@ permission.camera = "Prototypes you run in MyPyStub may take photos or video."
 permission.photo_library = "Prototypes you run in MyPyStub may save images to your photo library."
 
 [tool.briefcase.app.mypystub.macOS]
+universal_build = false
+min_os_version = "12.0"
 requires = [
     "toga-cocoa @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=cocoa",
     # Draws SVG web app icons (a Rust renderer; there is no iOS wheel yet, so the
