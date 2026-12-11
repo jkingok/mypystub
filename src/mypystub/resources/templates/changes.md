@@ -1,15 +1,20 @@
 # What's New
 
-## 2026.12.11.1 (2026-12-11)
+## 2026.12.11.2 (2026-12-11)
 
 ### New
 
 - A script whose screen fails to build now ends its run with ❌ and the error, instead of staying "running". If a script is still running for another reason, running another asks whether to stop waiting for it, so you no longer have to end the app.
 - I now provide cryptography and lxml wheels to both iOS and Android on the latest Python version as part of trying to stay up-to-date.
+- MyPyStub now has a native Mac version in TestFlight, offered beside the iPad version in the same app.
 
 ### Fixed
 
 - On Android, a long press on a list row shows Info and Setup again without also running the row.
+- Blog Master and Media Hub can be left again: with Back on iPhone, iPad and Android, and with Exit on Setup on a Mac. The other examples that take over the screen now use the system Back too, instead of a Back button of their own.
+- Web apps made of a folder, such as the tip calculator, show again when MyPyStub runs on a Mac. Before, the page stayed blank.
+- On iPad, the launcher's tabs now reach the bottom of the screen instead of leaving a gap the height of the tab bar.
+- The Mac App Store build of MyPyStub has no Native mode switch: its sandbox stops it running a separate Python, so it installs and runs prototypes the way the iPad version does.
 
 ## 2026.12.8.1 (2026-12-08)
 

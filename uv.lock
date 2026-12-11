@@ -422,7 +422,7 @@ wheels = [
 
 [[package]]
 name = "mypystub"
-version = "2026.12.11.1"
+version = "2026.12.11.2"
 source = { virtual = "." }
 dependencies = [
     { name = "anyio" },
@@ -845,7 +845,7 @@ dependencies = [
 
 [[package]]
 name = "toga-core"
-version = "0.6.1.dev11+gecfce18b2"
+version = "0.5.8.dev173+gecfce18b2"
 source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=core&rev=claude%2Fproject-thread-uixfl1#ecfce18b2f160ff9384c7379b159ec22b082955d" }
 dependencies = [
     { name = "travertino" },
@@ -853,7 +853,7 @@ dependencies = [
 
 [[package]]
 name = "toga-dummy"
-version = "0.6.1.dev11+gecfce18b2"
+version = "0.5.8.dev173+gecfce18b2"
 source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=dummy&rev=claude%2Fproject-thread-uixfl1#ecfce18b2f160ff9384c7379b159ec22b082955d" }
 dependencies = [
     { name = "pillow" },
@@ -872,7 +872,7 @@ wheels = [
 
 [[package]]
 name = "travertino"
-version = "0.6.1.dev11+gecfce18b2"
+version = "0.5.8.dev173+gecfce18b2"
 source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=travertino&rev=claude%2Fproject-thread-uixfl1#ecfce18b2f160ff9384c7379b159ec22b082955d" }
 
 [[package]]
