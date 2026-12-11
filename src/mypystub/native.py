@@ -33,9 +33,27 @@ VENV_FOLDER = "native_venv"
 PYTHON_NAME = re.compile(r"python(\d+(\.\d+)?)?(\.exe)?", re.IGNORECASE)
 
 
-def available(platform: str = sys.platform) -> bool:
-    """Whether Native mode can be offered: desktops only."""
-    return platform not in ("ios", "android")
+def sandboxed(environ: Mapping[str, str] | None = None) -> bool:
+    """Whether this is the sandboxed Mac App Store / TestFlight build.
+
+    macOS sets APP_SANDBOX_CONTAINER_ID in every sandboxed process. The sandbox
+    lets the app run only programs in its own bundle, and a child inherits it,
+    so a Python found on PATH can't even read its own standard library there.
+    """
+    return bool(
+        (os.environ if environ is None else environ).get("APP_SANDBOX_CONTAINER_ID")
+    )
+
+
+def available(
+    platform: str = sys.platform, environ: Mapping[str, str] | None = None
+) -> bool:
+    """Whether Native mode can be offered: desktops, outside the Mac sandbox.
+
+    The sandboxed Mac build uses the mobile tools (piplike and in-process
+    runs), as the iPad build does on the same Mac.
+    """
+    return platform not in ("ios", "android") and not sandboxed(environ)
 
 
 def base_python(

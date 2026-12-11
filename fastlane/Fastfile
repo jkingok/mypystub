@@ -342,11 +342,11 @@ private_lane :finish_release do |options|
   publish_release(python_version, assets)
 end
 
-# ---- iOS building blocks (shared by the ios lanes and both) ----
+# ---- iOS building blocks (shared by the ios lanes, mobile and all) ----
 
-private_lane :ios_bootstrap do
-  UI.message("--- Step 1: Checking and bootstrapping uv if necessary ---")
-
+# Installs uv with Astral's installer if it isn't on PATH. Every platform's build
+# runs uv, so each calls this first.
+def ensure_uv
   # Define local/fallback path for uv if not globally installed
   local_bin_path = File.expand_path("~/.local/bin")
   uv_executable = system("which uv > /dev/null 2>&1") ? "uv" : "#{local_bin_path}/uv"
@@ -371,6 +371,11 @@ private_lane :ios_bootstrap do
   unless ENV['PATH'].include?(local_bin_path)
     ENV['PATH'] = "#{local_bin_path}:#{ENV['PATH']}"
   end
+end
+
+private_lane :ios_bootstrap do
+  UI.message("--- Step 1: Checking and bootstrapping uv if necessary ---")
+  ensure_uv
 
   UI.message("--- Step 2: Running Python script using uv ---")
   # uv will handle dependency resolution (e.g. via PEP 723 inline metadata) automatically
@@ -495,22 +500,31 @@ end
 # reaches your internal testers at once. With `external` groups it is also
 # submitted for external testing, which needs Apple's Beta App Review (see README).
 private_lane :ios_testflight do |options|
-  api_key = app_store_connect_api_key(
+  testflight_upload(options || {})
+end
+
+# The App Store Connect API key, made once per run and shared by every upload
+# and by the macOS provisioning profile lookup.
+def app_store_api_key
+  lane_context[:API_KEY] ||= app_store_connect_api_key(
     key_id: ENV["APP_STORE_CONNECT_KEY_ID"],
     issuer_id: ENV["APP_STORE_CONNECT_ISSUER_ID"],
     key_content: ENV["APP_STORE_CONNECT_PRIVATE_KEY"],
     is_key_content_base64: true
   )
-  lane_context[:API_KEY] = api_key
+end
 
+# Uploads one build to TestFlight. `artifact` names it for anything but the iOS
+# app gym just built: the macOS lanes pass the .pkg and the platform.
+def testflight_upload(options, artifact = {})
   # "What to Test" is this build's section of the What's New notes only (not git
   # commits); see scripts/collect_changes.py.
   notes = release_notes(lane_context[:PYTHON_VERSION])
   upload = {
-    api_key: api_key,
+    api_key: app_store_api_key,
     changelog: notes[0, 4000]
-  }
-  groups = external_groups(options || {})
+  }.merge(artifact)
+  groups = external_groups(options)
   unless groups.empty?
     # Distributing outside the team has to wait for the build to finish processing
     upload.merge!(distribute_external: true, groups: groups, notify_external_testers: true)
@@ -525,7 +539,79 @@ private_lane :ios_upload do |options|
   ios_testflight(options || {})
 end
 
-# ---- Android building blocks (shared by the android lanes and both) ----
+# ---- macOS building blocks (shared by the mac lanes and all) ----
+#
+# The native macOS app goes to the same App Store Connect app as the iOS one: it
+# has the same bundle ID, so the app has a macOS platform beside iOS (universal
+# purchase), and TestFlight on a Mac offers both the iPad build and this one.
+# Briefcase builds the Xcode project ad-hoc signed; scripts/macos_store.py signs
+# it for the App Store, embeds the profile and makes the .pkg (see README).
+
+def mac_bundle_path
+  File.expand_path(File.join("..", "build", AppConfig::BRIEFCASE_SLUG, "macos", "xcode"))
+end
+
+# Builds the app with Briefcase, then signs it for the App Store and wraps it in
+# a .pkg, without uploading it.
+private_lane :mac_build do
+  ensure_uv
+  begin
+    stamp_version
+    pin_git_requirements
+    sh("uv --directory .. run generate_icons.py")
+    sh("uv --directory .. run scripts/build_info.py") # branch and commit for About
+    # A fresh Xcode project each time, as with iOS: Briefcase only writes
+    # Info.plist and the entitlements on create
+    sh("rm", "-rf", File.join("..", "build", AppConfig::BRIEFCASE_SLUG, "macos"))
+    sh("uvx --python 3.15.3 --directory .. briefcase create macOS Xcode --no-input")
+    sh("uvx --python 3.15.3 --directory .. briefcase build macOS Xcode --no-input")
+  ensure
+    sh("git -C .. checkout -- pyproject.toml uv.lock")
+  end
+
+  # The Mac App Store profile for the shared bundle ID. TestFlight refuses a Mac
+  # build without one. Made with the API key if it doesn't exist yet; it needs an
+  # Apple Distribution certificate in the keychain.
+  output = File.expand_path(File.join("..", "build", "output"))
+  get_provisioning_profile(
+    api_key: app_store_api_key,
+    platform: "macos",
+    app_identifier: bundle_id,
+    skip_install: true,
+    output_path: output
+  )
+  profile = lane_context[SharedValues::SIGH_PROFILE_PATH]
+
+  app = File.join(mac_bundle_path, "build", "Release", "#{AppConfig::APP_NAME}.app")
+  entitlements = Dir.glob(File.join(mac_bundle_path, AppConfig::APP_NAME, "*.entitlements")).first
+  UI.user_error!("Briefcase built no app at #{app}") unless File.directory?(app)
+  UI.user_error!("No entitlements file in #{mac_bundle_path}") unless entitlements
+
+  pkg = File.join(output, "#{AppConfig::APP_NAME}.pkg")
+  sh(
+    "uv", "--directory", "..", "run", "scripts/macos_store.py",
+    "--app", app,
+    "--profile", profile,
+    "--entitlements", entitlements,
+    "--version", lane_context[:DATE_VERSION],
+    "--build", lane_context[:BUILD_NUMBER].to_s,
+    "--output", pkg
+  )
+  lane_context[:MAC_PKG] = pkg
+end
+
+# Uploads the macOS .pkg to TestFlight, under the same app as the iOS build.
+private_lane :mac_testflight do |options|
+  testflight_upload(options || {}, pkg: lane_context[:MAC_PKG], app_platform: "osx")
+end
+
+# Builds the macOS app and uploads it to TestFlight.
+private_lane :mac_upload do |options|
+  mac_build
+  mac_testflight(options || {})
+end
+
+# ---- Android building blocks (shared by the android lanes, mobile and all) ----
 
 private_lane :android_bootstrap do
   sh("uv --directory .. run generate_icons.py")
@@ -642,6 +728,41 @@ platform :ios do
   end
 end
 
+platform :mac do
+
+  desc "Build the native macOS app and sign it for the App Store as a .pkg in fastlane/build/output: no upload, tag or commit"
+  lane :build do
+    setup_ci if is_ci
+    check_ios_env
+
+    decide_version
+    mac_build
+  end
+
+  desc "Build the native macOS app and upload it to TestFlight only: no notes commit, tag, mirror or release"
+  lane :upload do |options|
+    setup_ci if is_ci
+    check_ios_env
+
+    decide_version
+    mac_upload(external: options[:external])
+    # Tagged even though it isn't released, so the build number isn't used again
+    tag_release
+  end
+
+  desc "Build the native macOS app and upload it to TestFlight, then tag, mirror and release"
+  lane :share do |options|
+    setup_ci if is_ci
+    check_ios_env
+
+    decide_version
+    push_main
+    collect_changes
+    mac_upload(external: options[:external])
+    finish_release
+  end
+end
+
 platform :android do
 
   desc "Build the signed APK and install it on a connected device or emulator: no upload, tag or commit. device:<serial> (or ANDROID_SERIAL) picks one of several; see `adb devices -l`"
@@ -684,11 +805,15 @@ platform :android do
   end
 end
 
-desc "Build iOS and Android, and only then upload to TestFlight and Firebase App Distribution, then push main, tag, mirror and release. Run from main."
-lane :both do |options|
+# Ships every platform in the list from main with one version: checks the
+# environment, builds them all, and only then uploads, so if any build fails no
+# platform gets one. `lane_name` is for the error message.
+private_lane :ship_all do |options|
   setup_ci if is_ci
 
-  UI.user_error!("Run `both` from main: the tag and the public mirror only cover main") unless current_git_branch == "main"
+  lane_name = options[:lane_name]
+  mac = options[:mac]
+  UI.user_error!("Run `#{lane_name}` from main: the tag and the public mirror only cover main") unless current_git_branch == "main"
   check_ios_env
   check_android_env
 
@@ -696,23 +821,35 @@ lane :both do |options|
   push_main
   collect_changes
 
-  # Both builds first: if either fails, neither platform gets a build
+  # Every build first: if any fails, no platform gets a build
   ios_build
+  mac_build if mac
   android_build
 
   # Uploads can still fail one at a time. TestFlight has this build number once
-  # its upload succeeds, so tag it even if Firebase then fails, or the next run
-  # would number its build the same.
+  # its first upload succeeds, so tag it even if a later upload fails, or the
+  # next run would number its build the same.
   testflight_done = false
   begin
     ios_testflight(external: options[:external])
     testflight_done = true
+    mac_testflight(external: options[:external]) if mac
     android_firebase
   rescue StandardError
     tag_release if testflight_done
     raise
   end
   finish_release(android_extras: true)
+end
+
+desc "Build iOS and Android, and only then upload to TestFlight and Firebase App Distribution, then push main, tag, mirror and release. Run from main."
+lane :mobile do |options|
+  ship_all(lane_name: "mobile", mac: false, external: options[:external])
+end
+
+desc "Build iOS, macOS and Android, and only then upload to TestFlight (both platforms) and Firebase App Distribution, then push main, tag, mirror and release. Run from main."
+lane :all do |options|
+  ship_all(lane_name: "all", mac: true, external: options[:external])
 end
 
 desc "Mirror main and its release tags to the public repository"

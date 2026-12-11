@@ -153,6 +153,27 @@ requires = [
 
 icon = "assets/icons/icon"
 
+# The native macOS app for TestFlight and the Mac App Store (`fastlane mac`),
+# built as an Xcode project. It shares the iOS app's bundle ID, so App Store
+# Connect makes them one app on two platforms (universal purchase). Only this
+# format is sandboxed: `briefcase run macOS` and `briefcase dev` aren't. Try the
+# sandbox locally with `briefcase run macOS Xcode`.
+[tool.briefcase.app.mypystub.macOS.Xcode]
+# Xcode's asset catalog wants PNGs (icon-16 to icon-1024), not the .icns
+icon = "assets/icons/png/icon"
+
+# The App Store refuses an app without the sandbox. Briefcase adds the camera,
+# location and photo library entitlements from the permissions above.
+entitlement."com.apple.security.app-sandbox" = true
+# Package downloads, git updates and prototypes' own requests
+entitlement."com.apple.security.network.client" = true
+# Web apps are served from 127.0.0.1
+entitlement."com.apple.security.network.server" = true
+# Files and folders picked in open and save dialogs, and dropped on the app
+entitlement."com.apple.security.files.user-selected.read-write" = true
+
+info."LSApplicationCategoryType" = "public.app-category.developer-tools"
+
 [tool.briefcase.app.mypystub.linux]
 requires = [
     "toga-gtk @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=gtk",
