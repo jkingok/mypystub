@@ -9,7 +9,14 @@ until something else (a rotation) lays it out.
 does what Toga's window does for its own content: it refreshes a tab on a
 change of size. When a tab first has a size, ``on_select`` is sent again, so
 that what was done on selecting it (such as scrolling the log to its end) is
-done again now that it can be seen. Off iOS it does nothing.
+done again now that it can be seen.
+
+Toga makes the tab bar opaque, and UIKit keeps a tab's view clear of an opaque
+bar. On iPad it also takes the bar's height off the bottom, although the bar
+is at the top, which left a gap as tall as the bar under every tab. A tab whose content is a :class:`togax_jkingok.SafeArea` keeps
+clear of the bars itself, from its safe area, so its view is let under them
+(``extendedLayoutIncludesOpaqueBars``) and fills the window. Other content,
+such as a script's, keeps Toga's layout. Off iOS it does nothing.
 """
 
 from __future__ import annotations
@@ -41,6 +48,13 @@ def resized(container: Any, on_shown: Callable[[], Any] | None) -> None:
         on_shown()
 
 
+def keeps_clear_itself(widget: Any) -> bool:
+    """Whether a tab's content (a widget impl) is a SafeArea, padded for the bars."""
+    from togax_jkingok import SafeArea
+
+    return isinstance(getattr(widget, "interface", None), SafeArea)
+
+
 def make_implementation() -> type:
     """Define, and so register, Toga's iOS OptionContainer whose tabs follow their size."""
     from toga_iOS.widgets import optioncontainer  # pyright: ignore
@@ -51,7 +65,11 @@ def make_implementation() -> type:
 
         def add_option(self, index: int, *args: Any, **kwargs: Any) -> None:
             super().add_option(index, *args, **kwargs)
-            self.sub_containers[index].on_native_layout = self.tab_resized
+            container = self.sub_containers[index]
+            container.on_native_layout = self.tab_resized
+            widget = args[1] if len(args) > 1 else kwargs.get("widget")
+            if keeps_clear_itself(widget):
+                container.controller.extendedLayoutIncludesOpaqueBars = True
 
         def tab_resized(self, container: Any) -> None:
             resized(container, self.interface.on_select)

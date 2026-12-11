@@ -8,7 +8,6 @@ from __future__ import annotations
 import sys
 import types
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
@@ -16,21 +15,7 @@ from mypystub import ios_tabs
 from mypystub.ios_tabs import resized
 from tests import support_ui  # noqa: F401 (selects the dummy backend)
 from tests.support_impls import Factory, factory_fixture  # noqa: F401 (fixture)
-
-
-class Content:
-    """A tab's root widget impl, counting the refreshes asked of it."""
-
-    def __init__(self) -> None:
-        self.refreshes = 0
-        self.interface = self
-
-    def refresh(self) -> None:
-        self.refreshes += 1
-
-
-def container(width: float, height: float) -> Any:
-    return SimpleNamespace(width=width, height=height, content=Content())
+from tests.support_ios_tabs import container, toga_ios_fixture  # noqa: F401 (fixture)
 
 
 def test_a_new_size_refreshes_the_tab() -> None:
@@ -67,33 +52,6 @@ def test_on_shown_is_called_when_the_tab_first_has_a_size() -> None:
 def test_a_tab_without_content_is_left_alone() -> None:
     tab = SimpleNamespace(width=820, height=1030, content=None)
     resized(tab, lambda: pytest.fail("not shown"))
-
-
-@pytest.fixture
-def toga_ios(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
-    """A stand-in toga_iOS OptionContainer, adding a container per tab."""
-
-    class OptionContainer:
-        def __init__(self) -> None:
-            self.sub_containers: list[Any] = []
-            self.interface = SimpleNamespace(selected=0)
-            self.interface.on_select = lambda: setattr(
-                self.interface, "selected", self.interface.selected + 1
-            )
-
-        def add_option(self, index: int, text: str, widget: Any, icon: Any) -> None:
-            self.sub_containers.insert(index, container(0, 0))
-
-    module = types.ModuleType("toga_iOS.widgets.optioncontainer")
-    module.OptionContainer = OptionContainer  # type: ignore[attr-defined]
-    widgets = types.ModuleType("toga_iOS.widgets")
-    widgets.optioncontainer = module  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "toga_iOS", types.ModuleType("toga_iOS"))
-    monkeypatch.setitem(sys.modules, "toga_iOS.widgets", widgets)
-    monkeypatch.setitem(sys.modules, "toga_iOS.widgets.optioncontainer", module)
-    monkeypatch.setattr(sys, "platform", "ios")
-    monkeypatch.setattr(ios_tabs, "_registered", False)
-    return module
 
 
 def test_each_tab_follows_its_own_size(
