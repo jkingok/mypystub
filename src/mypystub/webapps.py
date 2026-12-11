@@ -12,6 +12,9 @@ served from its own folder, and logging is quiet.
 
 from __future__ import annotations
 
+import logging
+import mimetypes
+import os
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -21,8 +24,41 @@ from urllib.parse import quote, unquote
 from . import web_meta
 from .titles import clean_title
 
+log = logging.getLogger(__name__)
+
 HTML_SUFFIXES = (".html", ".htm")
 INDEX = "index.html"
+
+
+def init_mimetypes() -> None:
+    """Load the MIME types once, leaving out system files that can't be read.
+
+    ``mimetypes.init()`` reads every file in ``mimetypes.knownfiles`` that
+    exists, and doesn't catch errors. The iOS app on a Mac sees the Mac's
+    ``/etc/apache2/mime.types``, but its sandbox can't read it: every guess,
+    and so every request to the server, failed with PermissionError and the
+    page was blank. Those files are dropped from ``knownfiles``, so Python's
+    built-in types are used, as they are on iOS itself. Scripts that guess
+    types share the fix.
+    """
+    if mimetypes.inited:
+        return
+    try:
+        mimetypes.init()
+    except OSError as error:
+        log.info(f"Some system MIME type files can't be read: {error}")
+        mimetypes.knownfiles[:] = [
+            name for name in mimetypes.knownfiles if _readable(name)
+        ]
+        mimetypes.init()
+
+
+def _readable(name: os.PathLike[str] | str) -> bool:
+    try:
+        with open(name, "rb"):
+            return True
+    except OSError:
+        return False
 
 
 class HTTPHandler(SimpleHTTPRequestHandler):
@@ -56,6 +92,7 @@ class StaticServer:
     """Runs a :class:`LocalHTTPServer` on a thread until :meth:`stop`."""
 
     def __init__(self, base_path: Path, page: str = INDEX) -> None:
+        init_mimetypes()  # here, as a request on a thread would only log a failure
         self.page = page
         self._httpd = LocalHTTPServer(base_path)  # listening; serving starts below
         self._thread = Thread(target=self._httpd.serve_forever, daemon=True)
