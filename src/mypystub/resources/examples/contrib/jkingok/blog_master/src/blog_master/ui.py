@@ -19,6 +19,8 @@ class Prototype:
     def __init__(self, host_app, on_done):
         self.app = host_app
         self.on_done_callback = on_done  # This is your ticket back to safety
+        # An Exit button on Setup: inside a host with no platform Back (app.py)
+        self.show_exit = False
         self.title = "Blog Master"  # host_app.formal_name
         state.settings = s.Settings(host_app.paths)
         self.data_path = self.app.paths.data
@@ -309,13 +311,10 @@ class Prototype:
                     "Setup",
                     toga.Column(
                         children=[
-                            toga.Button(
-                                "Exit",
-                                visibility="visible"
-                                if hasattr(self.app.main_window, "content_stack")
-                                and len(self.app.main_window.content_stack) > 0
-                                else "hidden",
-                                on_press=self.on_done_callback,
+                            *(
+                                [toga.Button("Exit", on_press=self.on_done_callback)]
+                                if self.show_exit
+                                else []
                             )
                         ]
                     ),
@@ -349,3 +348,8 @@ class Prototype:
                 ),
             ],
         )
+
+    def go_back(self):
+        """The platform's Back (app.py): hand the window back to the host."""
+        self.on_done_callback(None)
+        return True

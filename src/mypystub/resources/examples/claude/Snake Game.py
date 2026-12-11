@@ -27,6 +27,39 @@ from types import SimpleNamespace
 import toga
 from toga.style import Pack
 
+# Back where the platform puts it: the ‹ in the iOS navigation bar, or Android's
+# Back gesture. It comes from togax_jkingok if that's installed (MyPyStub bundles
+# it). Without it, or on a desktop, the screens show their own Back buttons.
+try:
+    from togax_jkingok import back as platform_back
+except ImportError:
+    platform_back = None
+SYSTEM_BACK = platform_back is not None and platform_back.system_back()
+
+
+def take_platform_back(app, entry, go_back):
+    """Have the platform's Back call go_back() while `entry` is on the stack.
+
+    `entry` is what was pushed onto the window's content_stack. Returns the
+    function that hands Back back to the launcher; call it once popped.
+    """
+    back = platform_back
+    if back is None or not SYSTEM_BACK:
+        return lambda: None
+
+    def ours():
+        return any(e is entry for e in getattr(app.main_window, "content_stack", []))
+
+    remove = back.add_handler(app, ours, lambda: go_back() or True)
+    back.update()
+
+    def release():
+        remove()
+        back.update()
+
+    return release
+
+
 TARGET_CELL = 16  # wanted cell size, in the canvas's own units
 MIN_CELLS = 8  # smallest playfield side, in cells
 START_INTERVAL = 0.18  # seconds between moves at the start
@@ -241,8 +274,10 @@ class SnakeGame:
             ],
             style=Pack(direction="row", margin_top=4, margin_bottom=14),
         )
+        # Back is the platform's where it has one: no footer then
         return toga.Box(
-            children=[header, top_row, middle_row, bottom_row, footer],
+            children=[header, top_row, middle_row, bottom_row]
+            + ([] if SYSTEM_BACK else [footer]),
             style=Pack(direction="column", flex=1, margin=6),
         )
 
@@ -404,7 +439,14 @@ class SnakeGame:
 def startup_into(app):
     """Runs on the app's loop: show the game in the main window."""
     window = app.main_window
-    game = SnakeGame(app, window, lambda: type(app).unstack_from(app))
+    release = None  # gives the platform's Back up again, once taken
+
+    def leave():
+        type(app).unstack_from(app)
+        if release is not None:
+            release()
+
+    game = SnakeGame(app, window, leave)
     content = game.build()
     # Only now that the screen is built, keep the launcher's for Back: a
     # screen that fails to build leaves the launcher as it was
@@ -413,6 +455,7 @@ def startup_into(app):
     window.content_stack.append((window.title, window.content))
     window.title = "Snake"
     window.content = content
+    release = take_platform_back(app, window.content_stack[-1], game.leave)
     if not window.visible:
         window.show()
 

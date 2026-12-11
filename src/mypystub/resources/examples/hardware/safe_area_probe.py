@@ -32,6 +32,12 @@ from typing import Any
 
 import toga
 
+platform_back: Any = None  # togax_jkingok.back, if installed (MyPyStub bundles it)
+try:
+    from togax_jkingok import back as platform_back
+except ImportError:  # not installed: a Back button of its own instead
+    pass
+
 TITLE = "Safe area probe"
 APP_ID = "org.example.safeareaprobe"
 ORIENTATIONS = {0: "unknown", 1: "portrait", 2: "upside down", 3: "landscape right",
@@ -309,12 +315,23 @@ def build(app: toga.App, window: Any, back: Any = None) -> toga.Widget:
         probe = DesktopProbe(app, content)
     content.add(probe.text)
     if back:
+        remove: Any = None  # takes ours off the platform's Back, once added
 
-        def leave(widget: toga.Widget) -> None:
+        def leave(widget: toga.Widget | None = None) -> bool:
             probe.stop()
             back(widget)
+            if remove is not None:
+                remove()
+                platform_back.update()
+            return True
 
-        top.insert(0, toga.Button("Back", on_press=leave))
+        if platform_back is not None and platform_back.system_back():
+            # The iOS bar's ‹ or Android's Back, while the probe shows
+            remove = platform_back.add_handler(
+                app, lambda: window.content is content, leave
+            )
+        else:
+            top.insert(0, toga.Button("Back", on_press=leave))
     app.loop.call_soon(lambda: asyncio.ensure_future(probe.watch()))
     return content
 
@@ -348,6 +365,8 @@ def take_over(app: toga.App, window: Any) -> None:
     stack.append((window.title, window.content))
     window.title = TITLE
     window.content = content
+    if platform_back is not None:
+        platform_back.update()  # shows (iOS) or enables (Android) our Back
 
 
 def main() -> None:

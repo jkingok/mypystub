@@ -18,6 +18,8 @@ class Prototype:
     def __init__(self, host_app, on_done):
         self.app = host_app
         self.on_done_callback = on_done  # This is your ticket back to safety
+        # An Exit button on Setup: inside a host with no platform Back (app.py)
+        self.show_exit = False
         self.title = "Media Hub"
         state.settings = s.Settings(host_app.paths)
         state.functions = f.Functions(host_app.paths, state.settings)
@@ -277,14 +279,13 @@ class Prototype:
                                     ),
                                 ]
                             ),
-                            toga.Divider(),
-                            toga.Button(
-                                "Exit",
-                                visibility="visible"
-                                if hasattr(self.app.main_window, "content_stack")
-                                and len(self.app.main_window.content_stack) > 0
-                                else "hidden",
-                                on_press=self.on_done_callback,
+                            *(
+                                [
+                                    toga.Divider(),
+                                    toga.Button("Exit", on_press=self.on_done_callback),
+                                ]
+                                if self.show_exit
+                                else []
                             ),
                         ]
                     ),
@@ -318,6 +319,17 @@ class Prototype:
                 ),
             ],
         )
+
+    def go_back(self):
+        """The platform's Back (app.py): up a level in this tab, else exit."""
+        tabs = self.app.main_window.content
+        tab = getattr(tabs, "current_tab", None)
+        page = getattr(tab, "content", None)
+        if isinstance(page, ws.StackContainer) and page.stack:
+            page.pop()  # an item's editor: back to the list, unsaved
+        else:
+            self.on_done_callback(None)
+        return True
 
     def exit_back(self, button):
         # Fire the parent's handler cleanly

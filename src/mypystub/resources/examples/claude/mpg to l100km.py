@@ -12,6 +12,39 @@
 import toga
 from toga.style import Pack
 
+# Back where the platform puts it: the ‹ in the iOS navigation bar, or Android's
+# Back gesture. It comes from togax_jkingok if that's installed (MyPyStub bundles
+# it). Without it, or on a desktop, the screens show their own Back buttons.
+try:
+    from togax_jkingok import back as platform_back
+except ImportError:
+    platform_back = None
+SYSTEM_BACK = platform_back is not None and platform_back.system_back()
+
+
+def take_platform_back(app, entry, go_back):
+    """Have the platform's Back call go_back() while `entry` is on the stack.
+
+    `entry` is what was pushed onto the window's content_stack. Returns the
+    function that hands Back back to the launcher; call it once popped.
+    """
+    back = platform_back
+    if back is None or not SYSTEM_BACK:
+        return lambda: None
+
+    def ours():
+        return any(e is entry for e in getattr(app.main_window, "content_stack", []))
+
+    remove = back.add_handler(app, ours, lambda: go_back() or True)
+    back.update()
+
+    def release():
+        remove()
+        back.update()
+
+    return release
+
+
 # US gallon: 1 mile = 1609.344 m, 1 US gallon = 3.785411784 L
 # L/100km = 235.215 / mpg
 MPG_TO_L100 = 235.215
@@ -83,7 +116,7 @@ def build_layout(on_back):
     back = toga.Button("Back", on_press=lambda w: on_back(), style=Pack(margin_top=20))
 
     return toga.Box(
-        children=[title, row_mpg, row_l100, result, back],
+        children=[title, row_mpg, row_l100, result, *([] if SYSTEM_BACK else [back])],
         style=Pack(direction="column", margin=20, flex=1),
     )
 
@@ -91,7 +124,14 @@ def build_layout(on_back):
 def startup_into(app):
     """Runs on the app's loop: show the converter in the main window."""
     window = app.main_window
-    content = build_layout(on_back=lambda: type(app).unstack_from(app))
+    release = None  # gives the platform's Back up again, once taken
+
+    def leave():
+        type(app).unstack_from(app)
+        if release is not None:
+            release()
+
+    content = build_layout(on_back=leave)
     # Only now that the screen is built, keep the launcher's for Back: a
     # screen that fails to build leaves the launcher as it was
     if not hasattr(window, "content_stack"):
@@ -99,6 +139,7 @@ def startup_into(app):
     window.content_stack.append((window.title, window.content))
     window.title = "MPG Converter"
     window.content = content
+    release = take_platform_back(app, window.content_stack[-1], leave)
     if not window.visible:
         window.show()
 

@@ -16,6 +16,8 @@ class State:
         """Start empty; the prototype fills these in."""
         self.proto: Any = None
         self.settings: Any = None
+        # Takes our handler off the platform's Back (app.py), while we have one
+        self.remove_back: Any = None
         self.functions: Any = None
         self.model: Any = None
 

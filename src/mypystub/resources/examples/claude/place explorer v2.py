@@ -29,6 +29,39 @@ from types import SimpleNamespace
 import toga
 from toga.style import Pack
 
+# Back where the platform puts it: the ‹ in the iOS navigation bar, or Android's
+# Back gesture. It comes from togax_jkingok if that's installed (MyPyStub bundles
+# it). Without it, or on a desktop, the screens show their own Back buttons.
+try:
+    from togax_jkingok import back as platform_back
+except ImportError:
+    platform_back = None
+SYSTEM_BACK = platform_back is not None and platform_back.system_back()
+
+
+def take_platform_back(app, entry, go_back):
+    """Have the platform's Back call go_back() while `entry` is on the stack.
+
+    `entry` is what was pushed onto the window's content_stack. Returns the
+    function that hands Back back to the launcher; call it once popped.
+    """
+    back = platform_back
+    if back is None or not SYSTEM_BACK:
+        return lambda: None
+
+    def ours():
+        return any(e is entry for e in getattr(app.main_window, "content_stack", []))
+
+    remove = back.add_handler(app, ours, lambda: go_back() or True)
+    back.update()
+
+    def release():
+        remove()
+        back.update()
+
+    return release
+
+
 USER_AGENT = "MyPyStub-PlaceExplorer/1.0"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
@@ -222,7 +255,8 @@ class Explorer:
             style=Pack(direction="row", margin=5),
         )
         buttons = toga.Box(
-            children=[self.my_location_button, self.back_button],
+            children=[self.my_location_button]
+            + ([] if SYSTEM_BACK else [self.back_button]),
             style=Pack(direction="row", margin=5),
         )
         self.root = toga.Box(
@@ -370,7 +404,14 @@ def open_explorer(app, window, on_exit):
 def startup_into(app):
     """Runs on the app's loop: show the explorer in the main window."""
     window = app.main_window
-    explorer = Explorer(app, app.loop, lambda: type(app).unstack_from(app))
+    release = None  # gives the platform's Back up again, once taken
+
+    def leave():
+        type(app).unstack_from(app)
+        if release is not None:
+            release()
+
+    explorer = Explorer(app, app.loop, leave)
     content = explorer.root
     # Only now that the screen is built, keep the launcher's for Back: a
     # screen that fails to build leaves the launcher as it was
@@ -379,6 +420,7 @@ def startup_into(app):
     window.content_stack.append((window.title, window.content))
     window.title = "Place Explorer"
     window.content = content
+    release = take_platform_back(app, window.content_stack[-1], leave)
     explorer.start_locate()
     if not window.visible:
         window.show()

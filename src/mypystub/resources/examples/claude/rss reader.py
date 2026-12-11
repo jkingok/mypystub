@@ -20,6 +20,39 @@ from types import SimpleNamespace
 import toga
 from toga.style import Pack
 
+# Back where the platform puts it: the ‹ in the iOS navigation bar, or Android's
+# Back gesture. It comes from togax_jkingok if that's installed (MyPyStub bundles
+# it). Without it, or on a desktop, the screens show their own Back buttons.
+try:
+    from togax_jkingok import back as platform_back
+except ImportError:
+    platform_back = None
+SYSTEM_BACK = platform_back is not None and platform_back.system_back()
+
+
+def take_platform_back(app, entry, go_back):
+    """Have the platform's Back call go_back() while `entry` is on the stack.
+
+    `entry` is what was pushed onto the window's content_stack. Returns the
+    function that hands Back back to the launcher; call it once popped.
+    """
+    back = platform_back
+    if back is None or not SYSTEM_BACK:
+        return lambda: None
+
+    def ours():
+        return any(e is entry for e in getattr(app.main_window, "content_stack", []))
+
+    remove = back.add_handler(app, ours, lambda: go_back() or True)
+    back.update()
+
+    def release():
+        remove()
+        back.update()
+
+    return release
+
+
 ATOM = "{http://www.w3.org/2005/Atom}"
 
 
@@ -97,7 +130,7 @@ def build_url_view(on_load, on_back):
             url_input,
             load,
             status,
-            back,
+            *([] if SYSTEM_BACK else [back]),
         ],
         style=Pack(direction="column", margin=20, flex=1),
     )
@@ -126,7 +159,7 @@ def build_list_view(items, on_select, on_back):
     )
     back = toga.Button("Back", on_press=lambda w: on_back(), style=Pack(margin_top=10))
     return toga.Box(
-        children=[detailed, back],
+        children=[detailed, *([] if SYSTEM_BACK else [back])],
         style=Pack(direction="column", margin=10, flex=1),
     )
 
@@ -146,7 +179,7 @@ def build_detail_view(item, on_back):
         "Back to list", on_press=lambda w: on_back(), style=Pack(margin_top=10)
     )
     return toga.Box(
-        children=[web, back],
+        children=[web, *([] if SYSTEM_BACK else [back])],
         style=Pack(direction="column", margin=10, flex=1),
     )
 
@@ -155,21 +188,28 @@ def startup_into(app):
     """Runs on the app's loop: show the reader in the main window."""
     window = app.main_window
     items_cache = {"items": []}
+    release = None  # gives the platform's Back up again, once taken
 
     def back_to_launcher():
         type(app).unstack_from(app)
+        if release is not None:
+            release()
+
+    # What Back does on the view showing: the platform's Back does it too
+    current = {"back": back_to_launcher}
 
     def show_url():
+        current["back"] = back_to_launcher
         window.content = build_url_view(on_load, on_back=back_to_launcher)
 
     def show_list(items):
         items_cache["items"] = items
+        current["back"] = show_url
         window.content = build_list_view(items, on_select=show_detail, on_back=show_url)
 
     def show_detail(item):
-        window.content = build_detail_view(
-            item, on_back=lambda: show_list(items_cache["items"])
-        )
+        current["back"] = lambda: show_list(items_cache["items"])
+        window.content = build_detail_view(item, on_back=current["back"])
 
     def on_load(url, status):
         status.text = "Loading..."
@@ -187,6 +227,7 @@ def startup_into(app):
         threading.Thread(target=worker, daemon=True).start()
 
     content = build_url_view(on_load, on_back=back_to_launcher)
+    current["back"] = back_to_launcher
     # Only now that the screen is built, keep the launcher's for Back: a
     # screen that fails to build leaves the launcher as it was
     if not hasattr(window, "content_stack"):
@@ -194,6 +235,9 @@ def startup_into(app):
     window.content_stack.append((window.title, window.content))
     window.title = "RSS Reader"
     window.content = content
+    release = take_platform_back(
+        app, window.content_stack[-1], lambda: current["back"]()
+    )
     if not window.visible:
         window.show()
 
