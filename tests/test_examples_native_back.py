@@ -87,10 +87,10 @@ def startup_into(relative: str) -> Callable[[toga.App], None]:
 
 
 ONE_LEVEL = [
-    "claude/mpg to l100km.py",
-    "claude/Snake Game.py",
-    "claude/place explorer.py",
-    "claude/place explorer v2.py",
+    "contrib/claude/mpg to l100km.py",
+    "contrib/claude/Snake Game.py",
+    "contrib/claude/place explorer.py",
+    "contrib/claude/place explorer v2.py",
 ]
 
 
@@ -124,7 +124,7 @@ def test_rss_reader_goes_back_a_view_at_a_time(
     launcher: toga.Widget,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    reader = load("claude/rss reader.py")
+    reader = load("contrib/claude/rss reader.py")
     item = SimpleNamespace(title="A post", subtitle="today", html="", link="")
     monkeypatch.setattr(reader, "fetch_feed", lambda url: [item])
     reader.startup_into(app)

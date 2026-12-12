@@ -8,7 +8,7 @@ import pytest
 
 EXAMPLE = (
     Path(__file__).parent.parent
-    / "src/mypystub/resources/examples/claude/paste_to_html.py"
+    / "src/mypystub/resources/examples/contrib/claude/paste_to_html.py"
 )
 
 

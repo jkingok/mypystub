@@ -21,7 +21,7 @@ from tests.support_back_ios import NavigationItem, as_ios, fake_window, fresh
 from tests.support_ui import fresh_stack
 from togax_jkingok import _ios_back, back
 
-PATH = Path(ui.__file__).parent / "resources/examples/claude/Bank Tracker.py"
+PATH = Path(ui.__file__).parent / "resources/examples/contrib/claude/Bank Tracker.py"
 
 
 @pytest.fixture

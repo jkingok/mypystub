@@ -15,7 +15,12 @@ from tests.support_loop_errors import loop_errors_reported_fixture  # noqa: F401
 from tests.support_ui import tap, wait_for
 
 EXAMPLE = (
-    Path(ui.__file__).parent / "resources" / "examples" / "claude" / "mpg to l100km.py"
+    Path(ui.__file__).parent
+    / "resources"
+    / "examples"
+    / "contrib"
+    / "claude"
+    / "mpg to l100km.py"
 )
 
 

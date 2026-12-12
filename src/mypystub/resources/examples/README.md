@@ -11,7 +11,7 @@ Each folder has its own README describing what's in it:
 - `errors/`: how errors are reported.
 - `hardware/`: location, the camera, the local network, the screen's safe area and the pasteboard.
 - `web/`: web pages and a small web app.
-- `claude/` and `contrib/`: extra scripts and apps to explore. Some of them need an iPhone or iPad, and they may change or go away.
+- `contrib/`: extra scripts and apps to explore. Some of them need an iPhone or iPad, and they may change or go away.
 
 Every script here also runs unchanged with plain `python`, or as a standalone Briefcase app.
 

@@ -15,7 +15,7 @@ from tests import support_ui  # noqa: F401 (selects the dummy backend)
 
 EXAMPLE = (
     Path(__file__).parent.parent
-    / "src/mypystub/resources/examples/claude/Snake Game.py"
+    / "src/mypystub/resources/examples/contrib/claude/Snake Game.py"
 )
 
 
