@@ -42,19 +42,17 @@ class MyApp(toga.App):
         self._documents_override = user_documents_dir
 
     def prepare_folders(self) -> None:
-        """Make the data folder and its link, and start the log (#351).
+        """Make the data folder, and start the log (#351).
 
-        The List's folder is the app's data folder on every platform, linked
-        to the older Documents where that differs; the log lives in the app's
-        logs folder. This runs in :meth:`startup`, not in ``__init__``: on
+        The List's folder is the app's data folder on every platform. The
+        ``Documents`` link earlier versions put in it is removed (see
+        :mod:`datafolder`); the log lives in the app's logs folder. This runs in :meth:`startup`, not in ``__init__``: on
         Android, Toga's paths ask the Activity, which doesn't exist until
         startup. The few lines logged before this point are discarded.
         """
         data = Path(self.paths.data)
         data.mkdir(parents=True, exist_ok=True)
-        datafolder.ensure_link(
-            data, datafolder.legacy_root(sys.platform, data, Path.home())
-        )
+        datafolder.remove_link(data)
         self.user_documents_dir = self._documents_override or data
         try:
             skills_folder.refresh(data, sys.platform)  # #383

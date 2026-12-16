@@ -6,7 +6,9 @@ Android another app can read a file only through a content URI, which
 :func:`content_uri` makes with the app's own documents provider
 (AppDocumentsProvider):
 
-- a file in Documents is shared as it is, by its document ID ``root/<path>``;
+- a file the provider shows (the data folder, or the whole files folder when
+  Setup's "Show all folders in Files" is on) is shared as it is, by its
+  document ID ``root/<path in the files folder>``;
 - anything else (the cache, where backups and zips are made) is copied into the
   cache's ``share/`` folder first, and shared as ``share/<name>``, which the
   provider serves read-only and never lists.
@@ -23,20 +25,26 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from . import android_files_root
 from .files_app import ANDROID_ROOT_DOCUMENT, AUTHORITY_SUFFIX
 from .share_items import SHARE_FOLDER
 
 SHARE_PREFIX = f"{SHARE_FOLDER}/"  # AppDocumentsProvider.SHARE_PREFIX
 
 
-def document_id(path: Path, files_dir: Path, cache_dir: Path) -> str:
+def document_id(
+    path: Path, files_dir: Path, cache_dir: Path, show_all: bool = False
+) -> str:
     """The provider's ID for `path`, copying it to the share folder if needed.
 
-    `files_dir` is the folder the provider shows (Documents), `cache_dir` the
-    app's cache, whose ``share/`` folder the provider serves read-only.
+    `files_dir` is the app's files folder, which IDs are relative to, and
+    `show_all` Setup's switch, which says how much of it the provider shows.
+    `cache_dir` is the app's cache, whose ``share/`` folder the provider serves
+    read-only.
     """
     path = path.resolve()
-    if path.is_relative_to(files_dir.resolve()):
+    visible = android_files_root.visible_folder(files_dir, show_all).resolve()
+    if path.is_relative_to(visible):
         relative = path.relative_to(files_dir.resolve()).as_posix()
         return f"{ANDROID_ROOT_DOCUMENT}/{relative}"
     share = (cache_dir / SHARE_FOLDER).resolve()
@@ -53,4 +61,7 @@ def content_uri(jclass: Callable[[str], Any], path: Path) -> Any:
     files_dir = Path(str(activity.getFilesDir().getAbsolutePath()))
     cache_dir = Path(str(activity.getCacheDir().getAbsolutePath()))
     authority = str(activity.getPackageName()) + AUTHORITY_SUFFIX
-    return contract.buildDocumentUri(authority, document_id(path, files_dir, cache_dir))
+    show_all = android_files_root.show_all(jclass)
+    return contract.buildDocumentUri(
+        authority, document_id(path, files_dir, cache_dir, show_all)
+    )

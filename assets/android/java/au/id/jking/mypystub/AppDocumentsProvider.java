@@ -25,12 +25,16 @@ import java.util.Deque;
 import java.util.Locale;
 
 /**
- * Shows the app's documents folder (Context.getFilesDir(), where the app
- * keeps its documents) in the system Files browser and file pickers.
+ * Shows the app's documents in the system Files browser and file pickers: its
+ * data folder (Toga's paths.data, files/data) by default, or the whole of
+ * Context.getFilesDir() when Setup's "Show all folders in Files" is on. Setup
+ * saves that switch in SharedPreferences (src/mypystub/android_files_root.py),
+ * and it is read each time Files asks, so a change applies straight away.
  *
- * Document IDs are "root" for the folder itself and "root/<relative path>" for
- * what is inside it, never raw absolute paths, and every ID is checked to stay
- * inside the folder. Only the flags whose methods are implemented here are
+ * Document IDs are "root" for the files folder and "root/<relative path>" for
+ * what is inside it, the same whichever folder is shown, never raw absolute
+ * paths, and every ID is checked to stay inside the folder shown. The folder
+ * shown, and the data folder, can't be renamed, moved or deleted. Only the flags whose methods are implemented here are
  * advertised: the framework's defaults throw for the rest (search, rename,
  * copy, move), and a file browser that calls one then crashes.
  *
@@ -42,7 +46,14 @@ import java.util.Locale;
 public class AppDocumentsProvider extends DocumentsProvider {
     /** The one root this provider offers. */
     public static final String ROOT_ID = "documents";
+    /** The files folder's ID: the root when all folders are shown. */
     public static final String ROOT_DOC_ID = "root";
+    /** Toga's data folder, inside the files folder: the root otherwise. */
+    public static final String DATA_FOLDER = "data";
+    public static final String DATA_DOC_ID = ROOT_DOC_ID + "/" + DATA_FOLDER;
+    /** Where Setup keeps the switch (android_files_root.py). */
+    public static final String PREFS_NAME = "files_provider";
+    public static final String SHOW_ALL_KEY = "show_all_folders";
     /** Shared files' IDs: the app stages them in its cache's "share" folder. */
     public static final String SHARE_PREFIX = "share/";
 
@@ -83,12 +94,35 @@ public class AppDocumentsProvider extends DocumentsProvider {
 
     // -- Locating files -----------------------------------------------------
 
+    /** Setup's "Show all folders in Files" switch; off unless it was turned on. */
+    private boolean showAll() {
+        return getContext()
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(SHOW_ALL_KEY, false);
+    }
+
+    /** The folder IDs are relative to: the app's files folder. */
+    private File filesDir() {
+        return getContext().getFilesDir();
+    }
+
+    /** The folder shown, and the only one reachable: data, or all the files. */
     private File baseDir() {
-        File base = getContext().getFilesDir();
+        File base = showAll() ? filesDir() : new File(filesDir(), DATA_FOLDER);
         if (!base.exists()) {
             base.mkdirs();
         }
         return base;
+    }
+
+    /** The ID of the folder shown, which Files opens at. */
+    private String rootDocId() {
+        return showAll() ? ROOT_DOC_ID : DATA_DOC_ID;
+    }
+
+    /** The folder shown and the data folder stay where they are. */
+    private boolean isFixed(String documentId) {
+        return ROOT_DOC_ID.equals(documentId) || DATA_DOC_ID.equals(documentId);
     }
 
     private File shareDir() {
@@ -121,14 +155,14 @@ public class AppDocumentsProvider extends DocumentsProvider {
         return fileFor(documentId);
     }
 
-    /** The file for a document ID, refusing anything outside the folder. */
+    /** The file for a document ID, refusing anything outside the folder shown. */
     private File fileFor(String documentId) throws FileNotFoundException {
         File base = baseDir();
         File file;
         if (ROOT_DOC_ID.equals(documentId)) {
-            file = base;
+            file = filesDir();
         } else if (documentId != null && documentId.startsWith(ROOT_DOC_ID + "/")) {
-            file = new File(base, documentId.substring(ROOT_DOC_ID.length() + 1));
+            file = new File(filesDir(), documentId.substring(ROOT_DOC_ID.length() + 1));
         } else {
             throw new FileNotFoundException("Unknown document: " + documentId);
         }
@@ -138,11 +172,13 @@ public class AppDocumentsProvider extends DocumentsProvider {
         return file;
     }
 
-    /** The document ID of a file inside the folder. */
+    /** The document ID of a file inside the folder shown. */
     private String idFor(File file) throws FileNotFoundException {
-        File base = baseDir();
+        if (!inside(baseDir(), file)) {
+            throw new FileNotFoundException("Outside the documents folder: " + file);
+        }
         try {
-            String basePath = base.getCanonicalPath();
+            String basePath = filesDir().getCanonicalPath();
             String path = file.getCanonicalPath();
             if (path.equals(basePath)) {
                 return ROOT_DOC_ID;
@@ -187,7 +223,7 @@ public class AppDocumentsProvider extends DocumentsProvider {
         MatrixCursor result = new MatrixCursor(projection != null ? projection : DEFAULT_ROOT_PROJECTION);
         MatrixCursor.RowBuilder row = result.newRow();
         row.add(Root.COLUMN_ROOT_ID, ROOT_ID);
-        row.add(Root.COLUMN_DOCUMENT_ID, ROOT_DOC_ID);
+        row.add(Root.COLUMN_DOCUMENT_ID, rootDocId());
         row.add(Root.COLUMN_TITLE, appLabel());
         row.add(Root.COLUMN_FLAGS,
             Root.FLAG_SUPPORTS_CREATE
@@ -320,7 +356,7 @@ public class AppDocumentsProvider extends DocumentsProvider {
     @Override
     public String renameDocument(String documentId, String displayName) throws FileNotFoundException {
         File file = fileFor(documentId);
-        if (ROOT_DOC_ID.equals(documentId)) {
+        if (isFixed(documentId)) {
             throw new FileNotFoundException("The documents folder can't be renamed");
         }
         File target = freeName(file.getParentFile(), displayName);
@@ -333,7 +369,7 @@ public class AppDocumentsProvider extends DocumentsProvider {
 
     @Override
     public void deleteDocument(String documentId) throws FileNotFoundException {
-        if (ROOT_DOC_ID.equals(documentId)) {
+        if (isFixed(documentId)) {
             throw new FileNotFoundException("The documents folder can't be deleted");
         }
         File file = fileFor(documentId);
@@ -366,7 +402,7 @@ public class AppDocumentsProvider extends DocumentsProvider {
             String targetParentDocumentId) throws FileNotFoundException {
         File source = fileFor(sourceDocumentId);
         File parent = fileFor(targetParentDocumentId);
-        if (ROOT_DOC_ID.equals(sourceDocumentId) || inside(source, parent)) {
+        if (isFixed(sourceDocumentId) || inside(source, parent)) {
             throw new FileNotFoundException("Can't move a folder into itself");
         }
         File target = freeName(parent, source.getName());
@@ -432,13 +468,14 @@ public class AppDocumentsProvider extends DocumentsProvider {
     private void includeFile(MatrixCursor result, File file) throws FileNotFoundException {
         MatrixCursor.RowBuilder row = result.newRow();
         String id = idFor(file);
+        boolean shown = rootDocId().equals(id);
         row.add(Document.COLUMN_DOCUMENT_ID, id);
-        row.add(Document.COLUMN_DISPLAY_NAME, ROOT_DOC_ID.equals(id) ? appLabel() : file.getName());
+        row.add(Document.COLUMN_DISPLAY_NAME, shown ? appLabel() : file.getName());
         row.add(Document.COLUMN_SIZE, file.isDirectory() ? null : file.length());
         row.add(Document.COLUMN_LAST_MODIFIED, file.lastModified());
 
         int flags = Document.FLAG_SUPPORTS_WRITE;
-        if (!ROOT_DOC_ID.equals(id)) {
+        if (!isFixed(id)) {
             flags |= Document.FLAG_SUPPORTS_DELETE
                 | Document.FLAG_SUPPORTS_RENAME
                 | Document.FLAG_SUPPORTS_COPY

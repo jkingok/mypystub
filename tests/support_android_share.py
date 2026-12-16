@@ -5,12 +5,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from tests.support_android_prefs import Prefs
+
 
 class Java:
     """Stand-ins for the Chaquopy classes sharing uses, recording calls."""
 
     def __init__(self, files: Path, cache: Path) -> None:
         self.started: list[Any] = []
+        self.prefs = Prefs()
         java = self
 
         class Folder:
@@ -29,6 +32,9 @@ class Java:
 
             def getPackageName(self) -> str:
                 return "au.id.jking.mypystub"
+
+            def getSharedPreferences(self, name: str, mode: int) -> Prefs:
+                return java.prefs.opener(name, mode)
 
             def startActivity(self, intent: Any) -> None:
                 java.started.append(intent)

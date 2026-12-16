@@ -26,16 +26,18 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from . import android_files_root
+from .android_files_root import AUTHORITY_SUFFIX, ROOT_DOCUMENT
+
 log = logging.getLogger(__name__)
 
 SCHEME = "shareddocuments://"
 
-# The provider's authority is the app's ID plus this, so installs of the app
-# under different names don't clash. Must match android:authorities in
-# pyproject.toml and AppDocumentsProvider.authority()
-AUTHORITY_SUFFIX = ".documents"
+# The provider's authority is the app's ID plus AUTHORITY_SUFFIX, so installs
+# of the app under different names don't clash. Must match android:authorities
+# in pyproject.toml and AppDocumentsProvider.authority()
 ANDROID_ROOT_ID = "documents"  # AppDocumentsProvider.ROOT_ID
-ANDROID_ROOT_DOCUMENT = "root"  # AppDocumentsProvider.ROOT_DOC_ID
+ANDROID_ROOT_DOCUMENT = ROOT_DOCUMENT  # AppDocumentsProvider.ROOT_DOC_ID
 # DocumentsContract.Root.MIME_TYPE_ITEM: "this URI is a root, open it to browse"
 ANDROID_ROOT_MIME = "vnd.android.document/root"
 
@@ -64,7 +66,9 @@ def open_android_files(jclass: Callable[[str], Any]) -> bool:
     `jclass` is Chaquopy's ``java.jclass``, passed in so this can be tested with
     stand-ins. First a view of the provider's root, which the system Files app
     handles; if nothing does, the system file picker opened at the root, where
-    the files can be browsed, opened and shared too. False if neither started.
+    the files can be browsed, opened and shared too, at the data folder or the
+    files folder, as Setup's "Show all folders in Files" says. False if neither
+    started.
     """
     # Briefcase's MainActivity keeps itself in a static field
     activity = jclass("org.beeware.android.MainActivity").singletonThis
@@ -88,7 +92,10 @@ def open_android_files(jclass: Callable[[str], Any]) -> bool:
     pick.setType("*/*")
     pick.putExtra(
         contract.EXTRA_INITIAL_URI,
-        contract.buildDocumentUri(authority, ANDROID_ROOT_DOCUMENT),
+        contract.buildDocumentUri(
+            authority,
+            android_files_root.root_document(android_files_root.show_all(jclass)),
+        ),
     )
     try:
         activity.startActivity(pick)
@@ -122,6 +129,26 @@ def open_in_files(folder: Path) -> bool:
         shared_application().openURL_options_completionHandler_(url, {}, None)
         return True
     if sys.platform == "darwin":
+        if open_in_finder(folder):
+            return True
         # Finder shows a folder given to `open`; explicit, rather than a browser
         return subprocess.run(["open", str(folder)], check=False).returncode == 0
     return bool(webbrowser.open(folder.as_uri()))
+
+
+def open_in_finder(folder: Path) -> bool:
+    """Ask Finder to show `folder` through NSWorkspace, as a Mac app should.
+
+    No child process is started, so this also works in the App Store build's
+    sandbox, where the data folder is inside the app's container. False if
+    AppKit isn't there (a desktop run without toga-cocoa) or it refused.
+    """
+    try:
+        from toga_cocoa.libs import (  # pyright: ignore[reportMissingImports]
+            NSURL,
+            NSWorkspace,
+        )
+    except ImportError:
+        return False
+    url = NSURL.fileURLWithPath_isDirectory_(str(folder), True)
+    return bool(NSWorkspace.sharedWorkspace.openURL_(url))

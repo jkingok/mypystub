@@ -12,14 +12,13 @@ from typing import Any, cast
 
 import toga
 
+from . import piplike as pip
 from . import (
-    datafolder,
     row_info,
     runner,
     scan,
     workdirs,
 )
-from . import piplike as pip
 from .errors import guarded
 from .run_settings import quick_start_name
 from .run_status import (  # also re-exported for callers and tests
@@ -233,9 +232,7 @@ class RunMixin(NativeMixin, WebMixin):
 
         # Folder rows (including "..") navigate instead of running anything
         if folder := getattr(selected_row, "folder", None):
-            self.subfolder = scan.relative_folder(
-                self.get_category_dir(), folder, frozenset({datafolder.LINK_NAME})
-            )
+            self.subfolder = scan.relative_folder(self.get_category_dir(), folder)
             self.reload_menu(widget)
             return
 

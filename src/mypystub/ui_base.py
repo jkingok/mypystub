@@ -18,7 +18,6 @@ from togax_jkingok import SafeArea, SafeColumn, back
 
 from . import (
     cocoa_tint,
-    datafolder,
     examples_copy,
     ios_tabs,
     logfile,
@@ -451,11 +450,6 @@ class PrototypeBase:
         assert self.category is not None
         return self.category_dirs()[self.category]
 
-    def hidden_here(self) -> frozenset[str]:
-        """The names the List hides in the folder shown: the app's own (#351)."""
-        legacy = datafolder.legacy_root(sys.platform, self.data_path, Path.home())
-        return datafolder.hidden_names(sys.platform, self.get_current_dir(), legacy)
-
     def get_current_dir(self) -> Path:
         return self.get_category_dir() / self.subfolder
 
@@ -572,7 +566,6 @@ class PrototypeBase:
         self.prototypes_data = scan.scan_all_prototypes(
             self.get_current_dir(),
             self.web_icon_cache(),
-            skip=self.hidden_here(),
         )
         self.fetch_web_icons(self.prototypes_data)
 

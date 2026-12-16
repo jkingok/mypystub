@@ -19,6 +19,7 @@ from togax_jkingok import LabelledActivity
 
 from . import (
     about,
+    android_files_root,
     backups,
     files_app,
     git_updates,
@@ -281,6 +282,11 @@ class SetupMixin(PrototypeBase):
         folder = self.category_dirs()["Documents"]
         if not files_app.open_in_files(folder):
             await self.info(f"Couldn't open {folder} in Files.", "Files")
+
+    @guarded
+    def handle_files_show_all_toggle(self, widget: toga.Switch, **kwargs: Any) -> None:
+        """Android only: Files shows the data folder, or all the app's folders."""
+        android_files_root.change(bool(widget.value))
 
     @guarded
     def handle_preserve_logs_toggle(self, widget: toga.Switch, **kwargs: Any) -> None:
@@ -599,6 +605,18 @@ class SetupMixin(PrototypeBase):
                     ),
                     "folder.png",
                 )
+            ),
+            *(
+                [
+                    toga.Switch(
+                        "Show all folders in Files",
+                        value=android_files_root.current(),
+                        on_change=self.handle_files_show_all_toggle,
+                        margin=(4, 8),
+                    )
+                ]
+                if android_files_root.available()
+                else []
             ),
             *(
                 [

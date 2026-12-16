@@ -19,11 +19,22 @@ def folders(tmp_path: Path) -> tuple[Path, Path]:
 
 def test_a_document_is_shared_where_it_is(folders: tuple[Path, Path]) -> None:
     files, cache = folders
-    script = files / "tools" / "tip.py"
-    script.parent.mkdir()
+    script = files / "data" / "tools" / "tip.py"
+    script.parent.mkdir(parents=True)
     script.write_text("print(1)")
-    assert android_share.document_id(script, files, cache) == "root/tools/tip.py"
+    shared = android_share.document_id(script, files, cache)
+    assert shared == "root/data/tools/tip.py"
     assert not (cache / "share").exists()  # nothing copied
+
+
+def test_a_file_files_doesnt_show_is_copied(folders: tuple[Path, Path]) -> None:
+    """Outside the data folder, unless Show all folders in Files is on."""
+    files, cache = folders
+    old = files / "old.py"
+    old.write_text("print(2)")
+    assert android_share.document_id(old, files, cache) == "share/old.py"
+    assert (cache / "share" / "old.py").read_text() == "print(2)"
+    assert android_share.document_id(old, files, cache, True) == "root/old.py"
 
 
 def test_anything_else_is_copied_to_the_share_folder(

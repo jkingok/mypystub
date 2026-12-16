@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from mypystub import files_app
+from tests.support_android_prefs import Prefs
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets" / "android" / "java"
 PROVIDER = ASSETS / "au" / "id" / "jking" / "mypystub" / "AppDocumentsProvider.java"
@@ -65,9 +66,14 @@ class Activity:
     def getPackageName(self) -> str:
         return "au.id.jking.mypystub315"
 
-    def __init__(self, refuse: int = 0) -> None:
+    def __init__(self, refuse: int = 0, show_all: bool = False) -> None:
         self.started: list[Intent] = []
         self.refuse = refuse  # how many startActivity calls fail first
+        self.prefs = Prefs()
+        self.prefs.values["show_all_folders"] = show_all
+
+    def getSharedPreferences(self, name: str, mode: int) -> Prefs:
+        return self.prefs.opener(name, mode)
 
     def startActivity(self, intent: Intent) -> None:
         if self.refuse:
@@ -100,9 +106,18 @@ def test_the_picker_at_the_root_when_nothing_views_it() -> None:
     (intent,) = activity.started
     assert intent.action == Intent.ACTION_OPEN_DOCUMENT
     assert intent.extras[Contract.EXTRA_INITIAL_URI] == (
-        "content://au.id.jking.mypystub315.documents/document/root"
+        "content://au.id.jking.mypystub315.documents/document/root/data"
     )
     assert intent.categories == [Intent.CATEGORY_OPENABLE]
+
+
+def test_the_picker_opens_at_all_folders_when_they_are_shown() -> None:
+    activity = Activity(refuse=1, show_all=True)
+    assert files_app.open_android_files(jclass_for(activity)) is True
+    (intent,) = activity.started
+    assert intent.extras[Contract.EXTRA_INITIAL_URI] == (
+        "content://au.id.jking.mypystub315.documents/document/root"
+    )
 
 
 def test_false_when_neither_starts() -> None:
