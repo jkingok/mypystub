@@ -13,12 +13,10 @@ from typing import Any
 
 import toga
 from toga.style import Pack
-from togax_jkingok import SafeArea, SafeColumn, back
+from togax_jkingok import SafeArea, SafeColumn, back, detailed_list, tabs
 
 from . import (
-    cocoa_tint,
     examples_copy,
-    ios_tabs,
     logfile,
     native,
     prompts,
@@ -182,8 +180,8 @@ class PrototypeBase:
         # handlers, as on_select belongs to running and the swipes to Info/Setup.
         # The backend classes the launcher registers with Toga, before it
         # makes its first list or tabs (each does nothing off its platform)
-        cocoa_tint.register()  # a right-click mustn't run the row; tinted icons
-        ios_tabs.register()  # tabs laid out once UIKit sizes them
+        detailed_list.use_detailed_list()  # macOS right-click; tinted icons
+        tabs.use_sized_tabs()  # iOS tabs laid out once UIKit sizes them
         self.script_list = toga.DetailedList(
             on_refresh=self.reload_menu,
             primary_action="Info",
@@ -416,16 +414,8 @@ class PrototypeBase:
             android_keyboard.hide(widget._impl.native)
 
     def clear_selection(self, widget: toga.DetailedList) -> None:
-        """Deselect the tapped row once it has been read.
-
-        toga_iOS never deselects a row, so after the list reloads (folder
-        navigation, returning from a script) the old row stays selected and a
-        later tap can read it instead of the row that was actually tapped.
-        """
-        if sys.platform == "ios":
-            table = widget._impl.native
-            if path := table.indexPathForSelectedRow:
-                table.deselectRowAtIndexPath(path, animated=True)
+        """Deselect the tapped row once it has been read (iOS; see togax_jkingok)."""
+        detailed_list.clear_selection(widget)
 
     def examples_location(self) -> Path:
         """The Examples folder: a private copy on Android, else the bundled one."""
@@ -471,7 +461,7 @@ class PrototypeBase:
 
         Toga documents a row's icon as a ``toga.Icon``. The iOS, Android and
         macOS (Cocoa) backends also take a ``toga.Image``, which is what lets the
-        launcher tint its line-art icons on iOS (below). The Windows backend
+        launcher tint its line-art icons (``togax_jkingok.detailed_list.tint_icon``). The Windows backend
         doesn't: it needs the icon's ``path``, and a Toga Image has none. So
         everywhere else the file is loaded as an Icon. `tint` colours the
         launcher's black line-art icons like the row's text, on iOS, macOS and
@@ -480,32 +470,8 @@ class PrototypeBase:
         if sys.platform not in IMAGE_ICON_PLATFORMS:
             return toga.Icon(path)
         image = toga.Image(path)
-        if tint and sys.platform == "ios":
-            # The icons are black line art; tint them with the label colour so
-            # they follow light and dark mode like the row text does
-            from toga_iOS.libs import UIColor
-
-            # A property, as toga_iOS's other colours are. Calling it as a method
-            # first would stop a later declaration working, and scripts share this
-            # class: toga-console declares it and draws nothing if that fails.
-            UIColor.declare_class_property("labelColor")
-            native = image._impl.native
-            image._impl.native = native.imageWithTintColor(
-                UIColor.labelColor,
-                renderingMode=1,  # UIImageRenderingModeAlwaysOriginal
-            )
-        elif tint and sys.platform == "darwin":
-            # Toga's Cocoa list draws icons as they are; ours (cocoa_tint) draws
-            # marked ones in the row's text colour, selected or not
-            from . import cocoa_tint
-
-            cocoa_tint.mark(image._impl.native)
-        elif tint and sys.platform == "android":
-            # Android's DetailedList doesn't tint row icons as OptionContainer
-            # does, so black icons vanish in dark mode; colour them like the text
-            from . import android_tint
-
-            android_tint.tint_image(image, toga.App.app._impl.native)
+        if tint:
+            detailed_list.tint_icon(image)
         return image
 
     def web_icon_cache(self) -> Path:

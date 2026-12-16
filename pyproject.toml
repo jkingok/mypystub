@@ -23,7 +23,7 @@ dependencies = [
     # Setup's Experimental Console (pure Python; no PyPI release yet)
     "toga-console @ git+https://github.com/jkingok/beeware-toga-console@testing/break-pin",
     # Toga widgets and services the launcher builds on (its own repository)
-    "togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.1.1",
+    "togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.2.0",
     "unearth",
 ]
 
@@ -119,7 +119,7 @@ requires = [
     # Setup's Experimental Console (pure Python; no PyPI release yet)
     "toga-console @ git+https://github.com/jkingok/beeware-toga-console@testing/break-pin",
     # Toga widgets and services the launcher builds on (its own repository)
-    "togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.1.1",
+    "togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.2.0",
     "unearth",
     "toga-core @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=core",
     "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",

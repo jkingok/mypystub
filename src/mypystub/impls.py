@@ -1,41 +1,17 @@
-"""Registering the launcher's own Toga backend classes (``toga.register_impl``).
+"""Undoing what a run registers with Toga (``toga.register_impl``).
 
-Where the launcher needs a Toga widget to behave differently on one platform,
-it subclasses that backend's class and decorates it with
-``@toga.register_impl("Name")``, rather than patching Toga's modules. The
-class is defined (and so registered) by a function, called before the
-launcher makes its first such object: only objects made afterwards use it.
+The launcher's own backend classes come from togax_jkingok (each a subclass
+of Toga's, decorated ``@toga.register_impl("Name")``, never a patch), and are
+registered before it makes its first such widget. A script may register its
+own; :class:`Registrations` puts the launcher's back when the run ends.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from typing import Any
 
 log = logging.getLogger(__name__)
-
-
-def register(name: str, define: Callable[[], object], what: str) -> bool:
-    """Call `define`, which registers Toga's `name`; False if it can't be.
-
-    Not once Toga has loaded its own `name` (which would only reach objects
-    made later, with Toga's warning) or something else has registered one, and
-    not if `define` finds the backend isn't as it expects (it raises ImportError
-    or AttributeError before decorating its class). `what` says, for the log,
-    what is lost then.
-    """
-    from toga.platform import get_factory
-
-    if name in vars(get_factory()):
-        log.warning(f"{what}: Toga's {name} is already in use")
-        return False
-    try:
-        define()
-    except (ImportError, AttributeError) as error:
-        log.warning(f"{what}: {error}")
-        return False
-    return True
 
 
 class Registrations:

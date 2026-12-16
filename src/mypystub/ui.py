@@ -334,7 +334,7 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
 
         On iOS a tab first shown at 0 by 0 (as iPadOS 26's floating tab bar
         leaves it) is refreshed, and selected again, once it has a size; see
-        ios_tabs.
+        togax_jkingok.tabs.
         """
         return toga.OptionContainer(*args, **kwargs)
 

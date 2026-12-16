@@ -21,8 +21,8 @@ Your script shares the launcher's Toga. The launcher registers its own versions 
 
 | Widget | Platform | What's different | Registered by |
 |---|---|---|---|
-| `OptionContainer` | iOS | A tab is laid out again whenever UIKit gives it a new size, so tabs first shown at 0×0 (iPadOS 26's floating tab bar) aren't blank. When a tab first gets a size, `on_select` is sent again. | `mypystub/ios_tabs.py` |
-| `DetailedList` | macOS | A right-click shows the row's actions without selecting it, so it doesn't also call `on_select` (as Toga's own Android and iOS lists do). Icons the launcher marks are drawn in the row's text colour (yours keep their colours). | `mypystub/cocoa_tint.py`, `mypystub/cocoa_list.py` |
+| `OptionContainer` | iOS | A tab is laid out again whenever UIKit gives it a new size, so tabs first shown at 0×0 (iPadOS 26's floating tab bar) aren't blank. When a tab first gets a size, `on_select` is sent again. | `togax_jkingok/_ios_tabs.py` |
+| `DetailedList` | macOS | A right-click shows the row's actions without selecting it, so it doesn't also call `on_select` (as Toga's own Android and iOS lists do). Icons the launcher marks are drawn in the row's text colour (yours keep their colours). | `togax_jkingok/_cocoa_detailedlist.py` |
 | `App` | Android | Android's Back gesture or button goes to `togax_jkingok.back`, which the launcher (and `takeover_better_back.py`) use to go back a screen. Back with nothing to go back to behaves as usual. | `togax_jkingok/_android_back.py` |
 | `MainWindow` | iOS | The window is made for the app's scene, and URLs or files sent to the app are passed on. | `togax_jkingok/_ios_scene_window.py` |
 
