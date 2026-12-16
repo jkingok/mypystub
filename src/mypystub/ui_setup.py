@@ -15,10 +15,11 @@ import httpx2
 import toga
 from packaging.utils import canonicalize_name
 
-from togax_jkingok import LabelledActivity
+from togax_jkingok import LabelledActivity, LabelledSelection
 
 from . import (
     about,
+    android_theme,
     android_files_root,
     backups,
     files_app,
@@ -232,6 +233,26 @@ class SetupMixin(PrototypeBase):
                 self.iconed(restore, "restore.png"),
             ]
         )
+
+    def theme_rows(self) -> list[toga.Widget]:
+        """Android only: the theme Toga's widgets are made under."""
+        if not android_theme.available():
+            return []
+        choice = LabelledSelection(
+            "Theme",
+            items=list(android_theme.LABELS.values()),
+            value=android_theme.LABELS[android_theme.current()],
+            on_change=self.handle_theme_change,
+        )
+        choice.style.margin = (4, 8)
+        return [choice]
+
+    @guarded
+    def handle_theme_change(self, widget: toga.Selection, **kwargs: Any) -> None:
+        """A new theme: the screen is made again to show it."""
+        by_label = {label: key for key, label in android_theme.LABELS.items()}
+        if (choice := by_label.get(str(widget.value))) is not None:
+            android_theme.choose(choice)
 
     @staticmethod
     def menu_entry(button: toga.Button) -> toga.Box:
@@ -606,6 +627,7 @@ class SetupMixin(PrototypeBase):
                     "folder.png",
                 )
             ),
+            *self.theme_rows(),
             *(
                 [
                     toga.Switch(

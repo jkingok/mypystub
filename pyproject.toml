@@ -406,6 +406,11 @@ android_manifest_application_extra_content = """
         <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
     </intent-filter>
 </provider>
+<!-- Setup's Android theme, applied before the first Activity (ThemeChoice) -->
+<provider
+    android:name="au.id.jking.mypystub.ThemeChoiceInitializer"
+    android:authorities="${applicationId}.themechoice"
+    android:exported="false" />
 """
 
 build_gradle_dependencies = [
