@@ -109,8 +109,21 @@ def publish_release(version, assets = [])
     description: notes,
     is_draft: false,
     is_prerelease: false,
-    upload_assets: assets
+    upload_assets: assets + wheelhouse_wheels
   )
+end
+
+# The wheels Briefcase installs from (requirement_installer_args in pyproject.toml
+# points pip at ./wheelhouse; scripts/build_mobile_wheels.sh builds them). Every
+# .whl there is attached to the GitHub Release, so someone who turns a script
+# into their own Briefcase app can use the same wheels. Whatever is in the folder
+# goes, so newly built wheels are picked up without changing this. WHEELHOUSE
+# overrides the folder.
+def wheelhouse_wheels
+  folder = File.expand_path(ENV.fetch("WHEELHOUSE", File.join("..", "wheelhouse")))
+  wheels = Dir.glob(File.join(folder, "*.whl")).sort
+  UI.important("No wheels in #{folder}, so none are attached to the release") if wheels.empty?
+  wheels
 end
 
 # Extra Android builds attached to the GitHub Release, each with its own app ID
