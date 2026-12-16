@@ -17,7 +17,6 @@ from toga.style import Pack
 from togax_jkingok import SafeArea, SafeColumn, back
 
 from . import (
-    android_list,
     cocoa_tint,
     datafolder,
     examples_copy,
@@ -185,8 +184,7 @@ class PrototypeBase:
         # handlers, as on_select belongs to running and the swipes to Info/Setup.
         # The backend classes the launcher registers with Toga, before it
         # makes its first list or tabs (each does nothing off its platform)
-        android_list.register()  # a long press must not also run the row
-        cocoa_tint.register()  # nor a right-click; icons drawn like the text
+        cocoa_tint.register()  # a right-click mustn't run the row; tinted icons
         ios_tabs.register()  # tabs laid out once UIKit sizes them
         self.script_list = toga.DetailedList(
             on_refresh=self.reload_menu,

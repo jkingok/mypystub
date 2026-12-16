@@ -10,10 +10,12 @@ Setup and Info couldn't be reached.
 
 :func:`make_list_class` makes a subclass of Toga's table view whose context
 menu is the same one, without the selection. That is how macOS lists usually
-behave: the right-clicked row is outlined, not selected. The launcher's
+behave: the right-clicked row is outlined, not selected. It is also how Toga's
+own Android (since beeware/toga#4967) and iOS lists show a row's actions: the
+row isn't selected and ``on_select`` isn't called. The launcher's
 DetailedList (registered by :mod:`cocoa_tint`) uses it. If ``toga_cocoa`` no
 longer looks the way this expects, that DetailedList isn't registered and
-Toga's own behaviour applies. (On Android, see android_list.)
+Toga's own behaviour applies.
 """
 
 from __future__ import annotations
