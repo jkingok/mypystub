@@ -17,12 +17,12 @@ import pytest
 pytest.importorskip("toga_dummy")
 
 import toga
+from togax_jkingok import _ios_back, back
 
 from mypystub import app as launcher_app
 from mypystub import ui
 from tests.support_back_ios import NavigationItem, as_ios, fake_window, fresh
 from tests.support_ui import fresh_stack, wait_for
-from togax_jkingok import _ios_back, back
 
 EXAMPLES = Path(ui.__file__).parent / "resources" / "examples"
 BACKS = {"Back", "⬅ Back", "Back to list", "New search", "Results"}

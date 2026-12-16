@@ -6,9 +6,10 @@ import pytest
 
 pytest.importorskip("toga_dummy")
 
+from togax_jkingok import lists
+
 from mypystub import ui
 from tests.support_ui import row
-from togax_jkingok import lists
 
 
 def test_arguments_are_a_title_each_in_shorter_rows(

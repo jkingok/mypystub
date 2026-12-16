@@ -22,7 +22,6 @@ from typing import Any
 from zipfile import BadZipFile
 
 import toga
-
 from togax_jkingok import clipboard, incoming
 
 from . import archive_preview, info_pages, paste_import, prompts, text_kinds

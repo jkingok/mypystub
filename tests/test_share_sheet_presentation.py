@@ -11,14 +11,15 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
-from mypystub.ui_helpers import configure_share_presentation, share_anchor_rect
+import togax_jkingok.share
 from togax_jkingok.share import ARROW_DOWN as UIPopoverArrowDirectionDown
 from togax_jkingok.share import FORM_SHEET as UIModalPresentationFormSheet
 
+from mypystub.ui_helpers import configure_share_presentation, share_anchor_rect
+
 SRC = Path(__file__).resolve().parent.parent / "src" / "mypystub"
 SHARE_CODE = [
-    SRC.parent / "togax_jkingok" / "share.py",
+    Path(togax_jkingok.share.__file__),  # installed from its own repository
     SRC / "resources/examples/contrib/jkingok/media_hub/src/media_hub/widgets.py",
 ]
 

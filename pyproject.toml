@@ -3,7 +3,7 @@ name = "MyPyStub"
 description = "My first application for prototyping with iDevices and Python"
 # Version is managed by Fastlane
 version = "2026.12.11.2"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 dependencies = [
     "anyio",
     "beautifulsoup4>=4.15.0",
@@ -22,6 +22,8 @@ dependencies = [
     "tomlkit",
     # Setup's Experimental Console (pure Python; no PyPI release yet)
     "toga-console @ git+https://github.com/jkingok/beeware-toga-console@testing/break-pin",
+    # Toga widgets and services the launcher builds on (its own repository)
+    "togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.1.1",
     "unearth",
 ]
 
@@ -46,7 +48,7 @@ line-length = 88
 extend-exclude = ["build", "docs", "src/launcher"]
 
 [tool.pyright]
-include = ["src/mypystub", "src/togax_jkingok"]
+include = ["src/mypystub"]
 exclude = ["src/launcher", "build", "docs"]
 venvPath = "."
 venv = ".venv"
@@ -87,8 +89,6 @@ to interact with basic console scripts.
 """
 sources = [
     "src/mypystub",
-    # Widgets planned to become the togax-jkingok package (#323)
-    "src/togax_jkingok",
 ]
 test_sources = [
     "tests",
@@ -118,6 +118,8 @@ requires = [
     "tomlkit",
     # Setup's Experimental Console (pure Python; no PyPI release yet)
     "toga-console @ git+https://github.com/jkingok/beeware-toga-console@testing/break-pin",
+    # Toga widgets and services the launcher builds on (its own repository)
+    "togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.1.1",
     "unearth",
     "toga-core @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=core",
     "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",

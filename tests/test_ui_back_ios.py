@@ -12,11 +12,11 @@ import pytest
 pytest.importorskip("toga_dummy")
 
 import toga
+from togax_jkingok import _ios_back
 
 from mypystub import ui
 from tests.support_back_ios import NavigationItem, as_ios, fake_window, fresh
 from tests.support_ui import fresh_stack, run
-from togax_jkingok import _ios_back
 
 
 @pytest.fixture

@@ -12,9 +12,9 @@ pytest.importorskip("toga_dummy")
 
 import toga
 import toga_dummy.window as dummy_window
+from togax_jkingok import OrientationBox, relayout, relayout_on_resize
 
 from tests import support_ui
-from togax_jkingok import OrientationBox, relayout, relayout_on_resize
 
 
 @pytest.fixture

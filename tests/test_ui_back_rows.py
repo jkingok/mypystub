@@ -15,10 +15,10 @@ import pytest
 pytest.importorskip("toga_dummy")
 
 import toga
+from togax_jkingok import back
 
 from mypystub import ui
 from tests.support_ui import fresh_stack, run
-from togax_jkingok import back
 
 BACKS = {"‹ Back", "Cancel"}
 

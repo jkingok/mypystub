@@ -15,7 +15,7 @@ description = "App Template description"
 # TODO: add your email, if you publish the app: { name = "...", email = "..." }
 authors = [{ name = "Jane Developer" }]
 license = "BSD-3-Clause"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 # TODO: add the packages your app imports, such as "httpx>=0.28".
 # MyPyStub installs them when it runs the project, and Briefcase adds them to
 # the built app.
@@ -45,6 +45,9 @@ requires = [
     # commit, as Toga is
     "toga-console @ git+https://github.com/beeware/toga-console@8b08eb11269cb8cdbbb4735d461bcf3b99269a88",
     "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",
+    # Optional: SafeArea, Back and other phone-first widgets, used when
+    # installed (as the Script tab's shared modules do)
+    "togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.1.1",
     # Your own packages go in [project] dependencies above, not here
 ]
 test_requires = ["pytest"]

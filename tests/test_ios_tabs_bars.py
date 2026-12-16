@@ -11,12 +11,12 @@ import types
 from types import SimpleNamespace
 
 import toga
+from togax_jkingok import SafeArea, SafeColumn
 
 from mypystub import ios_tabs
 from tests import support_ui  # noqa: F401 (selects the dummy backend)
 from tests.support_impls import Factory, factory_fixture  # noqa: F401 (fixture)
 from tests.support_ios_tabs import toga_ios_fixture  # noqa: F401 (fixture)
-from togax_jkingok import SafeArea, SafeColumn
 
 
 def impl_of(widget: toga.Widget) -> SimpleNamespace:

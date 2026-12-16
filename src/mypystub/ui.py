@@ -11,7 +11,6 @@ from typing import Any, cast
 
 import toga
 from toga.style import Pack
-
 from togax_jkingok import (
     LabelledSelection,
     SafeColumn,

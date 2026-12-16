@@ -3,8 +3,9 @@
 import re
 from pathlib import Path
 
-import mypystub
 import togax_jkingok
+
+import mypystub
 
 README = Path(mypystub.__file__).parent / "resources/examples/takeover/README.md"
 REGISTERED = re.compile(r'^\s*@toga\.register_impl\("(\w+)"\)', re.MULTILINE)

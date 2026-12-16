@@ -14,10 +14,10 @@ pytest.importorskip("toga_dummy")
 os.environ["TOGA_BACKEND"] = "toga_dummy"
 
 import toga
+from togax_jkingok import clipboard, incoming
 
 from mypystub import ui, ui_paste
 from tests.support_ui import run, tap, titles
-from togax_jkingok import clipboard, incoming
 
 
 @pytest.fixture

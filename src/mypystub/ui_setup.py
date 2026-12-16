@@ -14,7 +14,6 @@ from typing import Any, ClassVar
 import httpx2
 import toga
 from packaging.utils import canonicalize_name
-
 from togax_jkingok import LabelledActivity, LabelledSelection
 
 from . import (

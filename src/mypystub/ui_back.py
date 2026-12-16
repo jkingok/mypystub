@@ -44,7 +44,6 @@ from collections.abc import Callable
 from typing import Any
 
 import toga
-
 from togax_jkingok import back
 
 from .ui_base import PrototypeBase

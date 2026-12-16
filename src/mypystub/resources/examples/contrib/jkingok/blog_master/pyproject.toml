@@ -38,7 +38,9 @@ test_sources = [
 requires = [
     "markdown",
     "pyyaml-pure",
-    "tomlkit"
+    "tomlkit",
+    # Back on iOS and Android, when built on its own
+    "togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.1.1",
 ]
 test_requires = [
     "pytest",

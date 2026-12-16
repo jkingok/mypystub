@@ -19,10 +19,10 @@ pytest.importorskip("toga_dummy")
 os.environ["TOGA_BACKEND"] = "toga_dummy"
 
 import toga
+from togax_jkingok import lists
 
 from mypystub import run_backups, ui, versions
 from tests.support_ui import row, run
-from togax_jkingok import lists
 
 NOW = datetime(2026, 11, 5, 14, 32, 7)
 

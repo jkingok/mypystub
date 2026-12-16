@@ -13,7 +13,6 @@ from typing import Any
 
 import toga
 from toga.style import Pack
-
 from togax_jkingok import SafeArea, SafeColumn, back
 
 from . import (

@@ -7,7 +7,6 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import toga
-
 import togax_jkingok
 from togax_jkingok import share
 

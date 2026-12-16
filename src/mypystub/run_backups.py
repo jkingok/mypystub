@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Any
 
 import toga
-
 from togax_jkingok import Collapsible
 from togax_jkingok.lists import fit_list
 

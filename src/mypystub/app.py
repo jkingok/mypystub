@@ -17,7 +17,6 @@ from types import TracebackType
 from typing import Any, cast
 
 import toga
-
 from togax_jkingok import back, incoming
 
 from . import datafolder, hooks, logfile, skills_folder, ui

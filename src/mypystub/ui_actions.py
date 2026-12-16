@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import toga
-
 from togax_jkingok import clipboard
 
 from . import ai_prompt, folders, new_items, skills_folder

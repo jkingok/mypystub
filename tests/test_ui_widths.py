@@ -6,8 +6,9 @@ import pytest
 
 pytest.importorskip("toga_dummy")
 
-from tests import support_ui  # noqa: F401 (selects the dummy backend)
 from togax_jkingok import refresh_on_new_width
+
+from tests import support_ui  # noqa: F401 (selects the dummy backend)
 
 
 def watched() -> tuple[SimpleNamespace, list[int]]:

@@ -23,6 +23,7 @@ MyPyStub is a Python Briefcase/Toga prototype app for iOS, with macOS, Linux, an
 ## Layout
 
 - `src/mypystub/` is the app package.
+- `togax_jkingok` (Toga widgets and services such as SafeArea, Back, the clipboard and sharing) is a dependency from its own repository, `jkingok/togax-jkingok-internal`, mirrored to public `jkingok/togax-jkingok`. Change it there, not here; `main` uses a public release tag.
 - `tests/` holds real tests only. It is included by Briefcase via `test_sources`.
 - `examples/` is a symlink to `src/mypystub/resources/examples/`, which is bundled and shown in the app's Examples category. It holds sample prototypes and scratch scripts that are not tests. Add or edit examples there, not in `tests/`.
 - `devtools.py` is the on-device build pipeline (see below).

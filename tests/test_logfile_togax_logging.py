@@ -10,9 +10,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import togax_jkingok
 
 import mypystub
-import togax_jkingok
 from mypystub import logfile
 from mypystub.runner import RunContext, RunTarget
 

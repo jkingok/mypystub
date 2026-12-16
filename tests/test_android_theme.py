@@ -15,9 +15,9 @@ from typing import Any
 
 import pytest
 import toga
+from togax_jkingok import LabelledSelection
 
 from mypystub import android_theme, ui
-from togax_jkingok import LabelledSelection
 
 ROOT = Path(__file__).resolve().parent.parent
 JAVA = ROOT / "assets" / "android" / "java" / "au" / "id" / "jking" / "mypystub"

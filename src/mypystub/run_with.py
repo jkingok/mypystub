@@ -20,6 +20,14 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, Protocol
 
 import toga
+from togax_jkingok import Collapsible, EditableList, refresh_on_new_width
+from togax_jkingok.editable_list import ADD, DELETE, EDIT, GAP, tool
+from togax_jkingok.lists import (
+    ONE_LINE_ROW_HEIGHT,
+    fit_list,
+    keep_selection,
+    select_row,
+)
 
 from mypystub.errors import guarded
 from mypystub.prompts import Field
@@ -32,14 +40,6 @@ from mypystub.run_settings import (
     effective_rows,
     env_name_problem,
     env_value_problem,
-)
-from togax_jkingok import Collapsible, EditableList, refresh_on_new_width
-from togax_jkingok.editable_list import ADD, DELETE, EDIT, GAP, tool
-from togax_jkingok.lists import (
-    ONE_LINE_ROW_HEIGHT,
-    fit_list,
-    keep_selection,
-    select_row,
 )
 
 # More toolbar symbols, beside EditableList's (the Help page says what each

@@ -1,18 +1,30 @@
-"""The Android clipboard (togax_jkingok), with Chaquopy's ``java`` module faked."""
+"""The launcher's own use of togax_jkingok: what the package can't test itself.
+
+The package's tests live in its own repository. These check MyPyStub's code
+that sits on top of it: the bridge's paste, the Share button's availability and
+log copy, and that bridge.py doesn't look up an Objective-C class the package
+already does.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import re
 import sys
 import types
 from pathlib import Path
 from typing import Any
 
 import pytest
+import togax_jkingok
+from togax_jkingok import share
 
-from mypystub import bridge
-from togax_jkingok import _android_clipboard as android_clipboard
-from togax_jkingok import clipboard
+import mypystub
+from mypystub import bridge, share_items
+
+PACKAGE = Path(togax_jkingok.__file__).parent
+BRIDGE = Path(mypystub.__file__).parent / "bridge.py"
+LOOKUP = re.compile(r"\bObjCClass\(\s*\"(\w+)\"\s*\)")
 
 
 class Item:
@@ -87,22 +99,6 @@ def fake_java(monkeypatch: pytest.MonkeyPatch, manager: Manager | None) -> None:
     monkeypatch.setitem(sys.modules, "java", module)
 
 
-def test_reads_the_first_items_text(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake_java(monkeypatch, Manager(Clip([Item("print(1)\n"), Item("other")])))
-    assert android_clipboard.read_text() == "print(1)\n"
-
-
-@pytest.mark.parametrize(
-    "manager",
-    [None, Manager(None), Manager(Clip([])), Manager(Clip([Item(None)]))],
-)
-def test_nothing_readable_is_none(
-    monkeypatch: pytest.MonkeyPatch, manager: Manager | None
-) -> None:
-    fake_java(monkeypatch, manager)
-    assert android_clipboard.read_text() is None
-
-
 def test_bridge_pastes_text_on_android(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
@@ -111,9 +107,45 @@ def test_bridge_pastes_text_on_android(
     assert run_private(bridge.read_pasteboard(tmp_path)) == ("text", "x = 1")
 
 
-def test_text_written_can_be_read_back(monkeypatch: pytest.MonkeyPatch) -> None:
-    manager = Manager(None)
-    fake_java(monkeypatch, manager)
-    monkeypatch.setattr(sys, "platform", "android")
-    assert clipboard.write_text("copied") is True
-    assert run_private(clipboard.read(Path("."))) == clipboard.Text("copied")
+@pytest.mark.parametrize(
+    ("platform", "offered"),
+    [
+        ("ios", True),
+        ("android", True),
+        ("darwin", True),
+        ("win32", True),
+        ("linux", True),
+        ("emscripten", False),
+    ],
+)
+def test_the_share_button_follows_the_package(
+    monkeypatch: pytest.MonkeyPatch, platform: str, offered: bool
+) -> None:
+    monkeypatch.setattr(sys, "platform", platform)
+    assert share_items.share_available() is share.available() is offered
+
+
+def test_the_log_is_shared_as_a_fresh_text_copy(tmp_path: Path) -> None:
+    log = tmp_path / "app_runtime.log"
+    log.write_text("line one\n")
+    cache = tmp_path / "cache"
+    name = "MyPyStub log {stamp}.txt"
+    first = share_items.log_copy(log, cache, name)
+    assert first.parent == cache / share_items.SHARE_FOLDER
+    assert first.name.startswith("MyPyStub log ") and first.suffix == ".txt"
+    assert first.read_text() == "line one\n"
+    first.rename(first.with_name("MyPyStub log old.txt"))
+    log.write_text("line two\n")
+    second = share_items.log_copy(log, cache, name)
+    assert [p.name for p in second.parent.iterdir()] == [second.name]
+    assert second.read_text() == "line two\n"
+
+
+def lookups(path: Path) -> set[str]:
+    return set(LOOKUP.findall(path.read_text(encoding="utf-8")))
+
+
+def test_bridge_doesnt_repeat_the_packages_classes() -> None:
+    package = {name for p in PACKAGE.glob("*.py") for name in lookups(p)}
+    assert package
+    assert not package & lookups(BRIDGE)

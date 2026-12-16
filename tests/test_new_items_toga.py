@@ -15,8 +15,8 @@ ROOT = Path(__file__).parent.parent
 PLATFORMS = ["macOS", "linux", "windows", "iOS", "android"]
 
 
-# Widgets the launcher uses for its own features, not Toga itself (#289)
-LAUNCHER_WIDGETS = ("toga-console",)
+# Widgets the launcher uses for its own features, not Toga itself (#289, #323)
+LAUNCHER_WIDGETS = ("toga-console", "togax-")
 
 
 def toga_requirements(requires: list[str]) -> set[str]:
