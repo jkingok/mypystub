@@ -88,15 +88,21 @@ class _UntrustedMarkdown(Extension):
         md.treeprocessors.register(_SafeLinks(md), "safe_links", 0)
 
 
+def prose_html(text: str) -> str:
+    """Plain text as a ``pre.prose`` block: line breaks kept, long lines wrapped."""
+    return f'<pre class="prose">{html.escape(text)}</pre>'
+
+
 def readme_html(text: str, name: str) -> str:
     """Render a README that came from the user or a download, not the app.
 
     Markdown READMEs are rendered like the Help page, but raw HTML is shown
     as text and links that could run code are removed. Other READMEs (such
-    as ``README.txt``) are shown as preformatted text.
+    as ``README.txt``) keep their line breaks but wrap to the width, since
+    their paragraphs are often single long lines.
     """
     if not name.lower().endswith((".md", ".markdown")):
-        return f"<pre>{html.escape(text)}</pre>"
+        return prose_html(text)
     options = _markdown_options()
     options["extensions"] = [*options["extensions"], _UntrustedMarkdown()]
     return md(text, **options)

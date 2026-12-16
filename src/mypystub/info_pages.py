@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from mypystub import web_meta
-from mypystub.pages import readme_html, safe_url
+from mypystub.pages import prose_html, readme_html, safe_url
 from mypystub.scan import (
     EntryPoint,
     iter_script_metadata,
@@ -271,7 +271,7 @@ def license_section(folder: Path, meta: Mapping[str, Any]) -> str:
         parts.append(f"<p><code>{escape(license_value)}</code></p>")
     elif isinstance(license_value, Mapping):
         if "text" in license_value:
-            parts.append(f"<pre>{escape(license_value['text'])}</pre>")
+            parts.append(prose_html(str(license_value["text"])))
         elif "file" in license_value and (
             path := within(folder, str(license_value["file"]))
         ):
@@ -290,7 +290,7 @@ def license_section(folder: Path, meta: Mapping[str, Any]) -> str:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        parts.append(f"<h3>{escape(path.name)}</h3>\n<pre>{escape(text)}</pre>")
+        parts.append(f"<h3>{escape(path.name)}</h3>\n{prose_html(text)}")
     return "\n".join(parts)
 
 

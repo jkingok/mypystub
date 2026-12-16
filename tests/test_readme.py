@@ -60,9 +60,10 @@ def test_safe_url(url: str, safe: bool) -> None:
 def test_plain_text_readmes_are_preformatted() -> None:
     """README.txt and README are shown as text, escaped."""
     assert (
-        readme_html("a <b> & c\n", "README.txt") == "<pre>a &lt;b&gt; &amp; c\n</pre>"
+        readme_html("a <b> & c\n", "README.txt")
+        == '<pre class="prose">a &lt;b&gt; &amp; c\n</pre>'
     )
-    assert readme_html("<i>x</i>", "README").startswith("<pre>&lt;i&gt;")
+    assert readme_html("<i>x</i>", "README").startswith('<pre class="prose">&lt;i&gt;')
 
 
 def test_help_still_allows_its_own_html() -> None:

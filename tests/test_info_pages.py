@@ -174,8 +174,8 @@ def test_readme_and_licence_forms(tmp_path: Path) -> None:
     write(plain / "LICENSE", "Some licence")
     write(plain / "HISTORY.rst", "History")
     page = info_pages.project_info_html(plain, "plain")
-    assert "<pre>plain &lt;text&gt;</pre>" in page
-    assert "Some licence" in page and "<pre>History</pre>" in page
+    assert '<pre class="prose">plain &lt;text&gt;</pre>' in page
+    assert "Some licence" in page and '<pre class="prose">History</pre>' in page
 
 
 def test_files_outside_the_project_are_not_read(tmp_path: Path) -> None:
