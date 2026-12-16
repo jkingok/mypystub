@@ -53,6 +53,10 @@ class MyApp(toga.App):
         data = Path(self.paths.data)
         data.mkdir(parents=True, exist_ok=True)
         datafolder.remove_link(data)
+        # Android's old README was beside the data folder, in the files folder
+        datafolder.ensure_readme(
+            data, data.parent if sys.platform == "android" else None
+        )
         self.user_documents_dir = self._documents_override or data
         try:
             skills_folder.refresh(data, sys.platform)  # #383
