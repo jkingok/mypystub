@@ -12,7 +12,7 @@ import toga
 
 from mypystub import android_files_root, ui
 
-LABEL = "Show all folders in Files"
+LABEL = "Show all folders in Files (restart required)"
 
 
 def switches(proto: ui.Prototype) -> list[toga.Switch]:

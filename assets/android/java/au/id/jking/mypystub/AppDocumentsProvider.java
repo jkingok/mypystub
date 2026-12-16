@@ -29,13 +29,17 @@ import java.util.Locale;
  * data folder (Toga's paths.data, files/data) by default, or the whole of
  * Context.getFilesDir() when Setup's "Show all folders in Files" is on. Setup
  * saves that switch in SharedPreferences (src/mypystub/android_files_root.py),
- * and it is read each time Files asks, so a change applies straight away.
+ * and it is read each time Files asks. A Files app that is already open keeps
+ * what it had read, so Setup says a restart is needed.
  *
- * Document IDs are "root" for the files folder and "root/<relative path>" for
- * what is inside it, the same whichever folder is shown, never raw absolute
- * paths, and every ID is checked to stay inside the folder shown. The folder
- * shown, and the data folder, can't be renamed, moved or deleted. Only the flags whose methods are implemented here are
- * advertised: the framework's defaults throw for the rest (search, rename,
+ * "root" is always the ID of the folder shown, so a Files app that remembers
+ * the root still finds it after the switch changes. Everything else is
+ * "root/<path in the files folder>", the same whichever folder is shown, never
+ * a raw absolute path, and every ID is checked to stay inside the folder
+ * shown. The folder shown, and the data folder, can't be renamed, moved or
+ * deleted.
+ *
+ * Only the flags whose methods are implemented here are advertised: the framework's defaults throw for the rest (search, rename,
  * copy, move), and a file browser that calls one then crashes.
  *
  * Files the app shares out are staged in its cache, in "share/", and get IDs
@@ -46,9 +50,9 @@ import java.util.Locale;
 public class AppDocumentsProvider extends DocumentsProvider {
     /** The one root this provider offers. */
     public static final String ROOT_ID = "documents";
-    /** The files folder's ID: the root when all folders are shown. */
+    /** The folder shown: the files folder, or its data folder. */
     public static final String ROOT_DOC_ID = "root";
-    /** Toga's data folder, inside the files folder: the root otherwise. */
+    /** Toga's data folder, inside the files folder: shown unless all are. */
     public static final String DATA_FOLDER = "data";
     public static final String DATA_DOC_ID = ROOT_DOC_ID + "/" + DATA_FOLDER;
     /** Where Setup keeps the switch (android_files_root.py). */
@@ -115,11 +119,6 @@ public class AppDocumentsProvider extends DocumentsProvider {
         return base;
     }
 
-    /** The ID of the folder shown, which Files opens at. */
-    private String rootDocId() {
-        return showAll() ? ROOT_DOC_ID : DATA_DOC_ID;
-    }
-
     /** The folder shown and the data folder stay where they are. */
     private boolean isFixed(String documentId) {
         return ROOT_DOC_ID.equals(documentId) || DATA_DOC_ID.equals(documentId);
@@ -160,7 +159,7 @@ public class AppDocumentsProvider extends DocumentsProvider {
         File base = baseDir();
         File file;
         if (ROOT_DOC_ID.equals(documentId)) {
-            file = filesDir();
+            file = base;
         } else if (documentId != null && documentId.startsWith(ROOT_DOC_ID + "/")) {
             file = new File(filesDir(), documentId.substring(ROOT_DOC_ID.length() + 1));
         } else {
@@ -174,15 +173,16 @@ public class AppDocumentsProvider extends DocumentsProvider {
 
     /** The document ID of a file inside the folder shown. */
     private String idFor(File file) throws FileNotFoundException {
-        if (!inside(baseDir(), file)) {
+        File base = baseDir();
+        if (!inside(base, file)) {
             throw new FileNotFoundException("Outside the documents folder: " + file);
         }
         try {
-            String basePath = filesDir().getCanonicalPath();
             String path = file.getCanonicalPath();
-            if (path.equals(basePath)) {
+            if (path.equals(base.getCanonicalPath())) {
                 return ROOT_DOC_ID;
             }
+            String basePath = filesDir().getCanonicalPath();
             if (path.startsWith(basePath + File.separator)) {
                 return ROOT_DOC_ID + "/" + path.substring(basePath.length() + 1);
             }
@@ -223,7 +223,7 @@ public class AppDocumentsProvider extends DocumentsProvider {
         MatrixCursor result = new MatrixCursor(projection != null ? projection : DEFAULT_ROOT_PROJECTION);
         MatrixCursor.RowBuilder row = result.newRow();
         row.add(Root.COLUMN_ROOT_ID, ROOT_ID);
-        row.add(Root.COLUMN_DOCUMENT_ID, rootDocId());
+        row.add(Root.COLUMN_DOCUMENT_ID, ROOT_DOC_ID);
         row.add(Root.COLUMN_TITLE, appLabel());
         row.add(Root.COLUMN_FLAGS,
             Root.FLAG_SUPPORTS_CREATE
@@ -468,7 +468,7 @@ public class AppDocumentsProvider extends DocumentsProvider {
     private void includeFile(MatrixCursor result, File file) throws FileNotFoundException {
         MatrixCursor.RowBuilder row = result.newRow();
         String id = idFor(file);
-        boolean shown = rootDocId().equals(id);
+        boolean shown = ROOT_DOC_ID.equals(id);
         row.add(Document.COLUMN_DOCUMENT_ID, id);
         row.add(Document.COLUMN_DISPLAY_NAME, shown ? appLabel() : file.getName());
         row.add(Document.COLUMN_SIZE, file.isDirectory() ? null : file.length());

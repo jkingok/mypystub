@@ -7,9 +7,11 @@ instead: the data folder, the files from before the data folder (#351), and the
 app's own folders such as ``chaquopy`` and ``config``.
 
 The choice is kept in the app's SharedPreferences, where the provider, which is
-Java, reads it each time Files asks. Document IDs are the same either way
-(``root/<path in the files folder>``); only the root shown, and how far the
-provider lets anyone reach, change.
+Java, reads it each time Files asks. The root's ID is always ``root``, the
+folder shown, so a Files app that remembers it still finds it after a change;
+everything below is ``root/<path in the files folder>`` either way. A Files app
+that is already open keeps what it read, though, so the switch says a restart
+is needed.
 
 `jclass` is Chaquopy's ``java.jclass``, passed in so this is tested on desktop
 with stand-ins.
@@ -29,14 +31,9 @@ log = logging.getLogger(__name__)
 PREFS_NAME = "files_provider"
 SHOW_ALL_KEY = "show_all_folders"
 DATA_FOLDER = "data"  # Toga's paths.data on Android is files/data
-ROOT_DOCUMENT = "root"  # AppDocumentsProvider.ROOT_DOC_ID: the files folder
+ROOT_DOCUMENT = "root"  # AppDocumentsProvider.ROOT_DOC_ID: the folder shown
 AUTHORITY_SUFFIX = ".documents"  # android:authorities in pyproject.toml
 MODE_PRIVATE = 0  # Context.MODE_PRIVATE
-
-
-def root_document(show_all: bool) -> str:
-    """The document ID Files opens at: the files folder, or its data folder."""
-    return ROOT_DOCUMENT if show_all else f"{ROOT_DOCUMENT}/{DATA_FOLDER}"
 
 
 def visible_folder(files_dir: Path, show_all: bool) -> Path:
@@ -68,10 +65,9 @@ def set_show_all(jclass: Callable[[str], Any], on: bool) -> None:
     authority = str(activity.getPackageName()) + AUTHORITY_SUFFIX
     resolver = activity.getContentResolver()
     resolver.notifyChange(contract.buildRootsUri(authority), None)
-    for document in (root_document(True), root_document(False)):
-        resolver.notifyChange(
-            contract.buildChildDocumentsUri(authority, document), None
-        )
+    resolver.notifyChange(
+        contract.buildChildDocumentsUri(authority, ROOT_DOCUMENT), None
+    )
     log.info(f"Files shows {'all folders' if on else 'the data folder'}")
 
 
@@ -92,9 +88,18 @@ def _jclass() -> Callable[[str], Any] | None:
 
 
 def current() -> bool:
-    """The switch as saved, or False where there is no Android to ask."""
+    """The switch as saved, or False where there is no Android to ask.
+
+    A failure to read it is logged, not raised, so Setup still opens.
+    """
     jclass = _jclass()
-    return show_all(jclass) if jclass is not None else False
+    if jclass is None:
+        return False
+    try:
+        return show_all(jclass)
+    except Exception as error:  # noqa: BLE001  (any Java or bridge error)
+        log.warning(f"Couldn't read Show all folders in Files: {error}")
+        return False
 
 
 def change(on: bool) -> None:

@@ -26,7 +26,6 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from . import android_files_root
 from .android_files_root import AUTHORITY_SUFFIX, ROOT_DOCUMENT
 
 log = logging.getLogger(__name__)
@@ -66,9 +65,9 @@ def open_android_files(jclass: Callable[[str], Any]) -> bool:
     `jclass` is Chaquopy's ``java.jclass``, passed in so this can be tested with
     stand-ins. First a view of the provider's root, which the system Files app
     handles; if nothing does, the system file picker opened at the root, where
-    the files can be browsed, opened and shared too, at the data folder or the
-    files folder, as Setup's "Show all folders in Files" says. False if neither
-    started.
+    the files can be browsed, opened and shared too. The root is the data
+    folder or the files folder, as Setup's "Show all folders in Files" says.
+    False if neither started.
     """
     # Briefcase's MainActivity keeps itself in a static field
     activity = jclass("org.beeware.android.MainActivity").singletonThis
@@ -92,10 +91,7 @@ def open_android_files(jclass: Callable[[str], Any]) -> bool:
     pick.setType("*/*")
     pick.putExtra(
         contract.EXTRA_INITIAL_URI,
-        contract.buildDocumentUri(
-            authority,
-            android_files_root.root_document(android_files_root.show_all(jclass)),
-        ),
+        contract.buildDocumentUri(authority, ANDROID_ROOT_DOCUMENT),
     )
     try:
         activity.startActivity(pick)

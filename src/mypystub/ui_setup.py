@@ -631,7 +631,7 @@ class SetupMixin(PrototypeBase):
             *(
                 [
                     toga.Switch(
-                        "Show all folders in Files",
+                        "Show all folders in Files (restart required)",
                         value=android_files_root.current(),
                         on_change=self.handle_files_show_all_toggle,
                         margin=(4, 8),

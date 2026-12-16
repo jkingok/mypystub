@@ -106,12 +106,13 @@ def test_the_picker_at_the_root_when_nothing_views_it() -> None:
     (intent,) = activity.started
     assert intent.action == Intent.ACTION_OPEN_DOCUMENT
     assert intent.extras[Contract.EXTRA_INITIAL_URI] == (
-        "content://au.id.jking.mypystub315.documents/document/root/data"
+        "content://au.id.jking.mypystub315.documents/document/root"
     )
     assert intent.categories == [Intent.CATEGORY_OPENABLE]
 
 
-def test_the_picker_opens_at_all_folders_when_they_are_shown() -> None:
+def test_the_root_is_the_same_whichever_folders_are_shown() -> None:
+    """A Files app that remembers the root still finds it after a change."""
     activity = Activity(refuse=1, show_all=True)
     assert files_app.open_android_files(jclass_for(activity)) is True
     (intent,) = activity.started

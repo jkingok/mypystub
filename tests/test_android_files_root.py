@@ -67,15 +67,12 @@ def test_the_switch_is_committed_and_files_is_told() -> None:
     assert resolver.changed == [
         "content://au.id.jking.mypystub.documents/root",
         "content://au.id.jking.mypystub.documents/document/root/children",
-        "content://au.id.jking.mypystub.documents/document/root/data/children",
     ]
     android_files_root.set_show_all(jclass, False)
     assert android_files_root.show_all(jclass) is False
 
 
-def test_the_root_and_the_folder_shown_follow_the_switch(tmp_path: Path) -> None:
-    assert android_files_root.root_document(True) == "root"
-    assert android_files_root.root_document(False) == "root/data"
+def test_the_folder_shown_follows_the_switch(tmp_path: Path) -> None:
     assert android_files_root.visible_folder(tmp_path, True) == tmp_path
     assert android_files_root.visible_folder(tmp_path, False) == tmp_path / "data"
 
@@ -104,4 +101,21 @@ def test_the_switch_is_offered_only_on_android(
 def test_without_chaquopy_it_is_off_and_changes_nothing() -> None:
     assert android_files_root.current() is False
     android_files_root.change(True)  # nothing to save, and no error
+    assert android_files_root.current() is False
+
+
+def test_the_provider_root_id_does_not_follow_the_switch() -> None:
+    """Files remembers the root's ID; changing it with the switch broke Files."""
+    java = PROVIDER.read_text(encoding="utf-8")
+    assert "row.add(Root.COLUMN_DOCUMENT_ID, ROOT_DOC_ID);" in java
+    assert "rootDocId" not in java
+
+
+def test_setup_still_opens_if_the_switch_cant_be_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(name: str) -> Any:
+        raise RuntimeError("no Activity yet")
+
+    monkeypatch.setattr(android_files_root, "_jclass", lambda: broken)
     assert android_files_root.current() is False
