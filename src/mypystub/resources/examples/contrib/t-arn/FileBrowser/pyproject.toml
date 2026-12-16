@@ -1,0 +1,17 @@
+[project]
+name = "FileBrowser"
+version = "1.0.0"
+description = "File browser for MyPyStub"
+requires-python = ">=3.12"
+
+# GUI entry points
+[project.gui-scripts]
+window = "filebrowser.stub:show_soon"
+
+[tool.stub_launcher]
+display_name = "File Browser"
+import_path = "src"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"

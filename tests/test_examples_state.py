@@ -10,6 +10,8 @@ only about where they keep their own state.
 import ast
 from pathlib import Path
 
+from tests.support_examples import is_vendored
+
 EXAMPLES = Path(__file__).parent.parent / "src" / "mypystub" / "resources" / "examples"
 APP_NAMES = {"app", "host_app"}
 # Toga's own, documented settable attributes
@@ -32,6 +34,8 @@ def test_examples_do_not_attach_state_to_the_app() -> None:
     """No ``app.<name> = ...`` apart from Toga's own attributes."""
     found = []
     for path in sorted(EXAMPLES.rglob("*.py")):
+        if is_vendored(path):
+            continue
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
         except SyntaxError:

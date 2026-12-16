@@ -45,11 +45,22 @@ dev = [
 
 [tool.ruff]
 line-length = 88
-extend-exclude = ["build", "docs", "src/launcher"]
+# Vendored third-party code, kept as contributed (see tests/support_examples.py)
+extend-exclude = [
+    "build",
+    "docs",
+    "src/launcher",
+    "src/mypystub/resources/examples/contrib/t-arn",
+]
 
 [tool.pyright]
 include = ["src/mypystub"]
-exclude = ["src/launcher", "build", "docs"]
+exclude = [
+    "src/launcher",
+    "build",
+    "docs",
+    "src/mypystub/resources/examples/contrib/t-arn",
+]
 venvPath = "."
 venv = ".venv"
 

@@ -10,9 +10,9 @@ repos:
     rev: v0.17.3
     hooks:
       - id: ruff-check
-        exclude: ^src/launcher/
+        exclude: ^(src/launcher|src/mypystub/resources/examples/contrib/t-arn)/
       - id: ruff-format
-        exclude: ^src/launcher/
+        exclude: ^(src/launcher|src/mypystub/resources/examples/contrib/t-arn)/
 
   - repo: local
     hooks:

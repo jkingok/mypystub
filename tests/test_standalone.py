@@ -24,7 +24,7 @@ def test_no_example_imports_mypystub() -> None:
     offenders = [
         str(path.relative_to(EXAMPLES))
         for path in sorted(EXAMPLES.rglob("*.py"))
-        if "mypystub" in imported_modules(path.read_text(encoding="utf-8"))
+        if "mypystub" in imported_modules(path.read_text(encoding="utf-8-sig"))
     ]
     assert not offenders, f"examples must not import mypystub: {offenders}"
 

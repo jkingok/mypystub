@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support_examples import is_vendored
+
 EXAMPLES = Path(__file__).parent.parent / "src" / "mypystub" / "resources" / "examples"
 APPLE = ["rubicon", "rubicon.objc", "toga_iOS", "toga_iOS.libs"]
 CHAQUOPY = ["java", "com", "com.chaquo", "com.chaquo.python", "toga_android"]
@@ -28,7 +30,9 @@ PLATFORMS = {"linux": APPLE + CHAQUOPY, "ios": CHAQUOPY, "android": APPLE}
 
 def projects() -> list[Path]:
     """Each example project's folder (it has a pyproject.toml)."""
-    return sorted(p.parent for p in EXAMPLES.rglob("pyproject.toml"))
+    return sorted(
+        p.parent for p in EXAMPLES.rglob("pyproject.toml") if not is_vendored(p)
+    )
 
 
 def project_modules(project: Path) -> list[str]:
@@ -50,7 +54,11 @@ BRIDGES = ("rubicon", "toga_iOS", "java", "com.chaquo", "toga_android")
 
 def every_file() -> list[Path]:
     """Every example source file."""
-    return sorted(p for p in EXAMPLES.rglob("*.py") if "__pycache__" not in p.parts)
+    return sorted(
+        p
+        for p in EXAMPLES.rglob("*.py")
+        if "__pycache__" not in p.parts and not is_vendored(p)
+    )
 
 
 def is_bridge(module: str | None) -> bool:
