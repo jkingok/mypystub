@@ -38,7 +38,12 @@ class ThemeChoice:
         self.choice = choice
 
 
-ACTIVITY = object()
+# MainActivity, as far as Setup's other Android rows (Files' switch) read it
+ACTIVITY = types.SimpleNamespace(
+    getSharedPreferences=lambda name, mode: types.SimpleNamespace(
+        getBoolean=lambda key, default: default
+    )
+)
 
 
 def fake_java(

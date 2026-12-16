@@ -19,8 +19,8 @@ from togax_jkingok import LabelledActivity, LabelledSelection
 
 from . import (
     about,
-    android_theme,
     android_files_root,
+    android_theme,
     backups,
     files_app,
     git_updates,
