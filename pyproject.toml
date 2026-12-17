@@ -358,6 +358,8 @@ requires = [
     # should reject the upload (ITMS-90124/90171/90210) as it did pybase64
     # 1.5.3. Not on PyPI: scripts/build_mobile_wheels.sh builds it from a
     # pinned upstream commit into the wheelhouse (find-links above).
+    # With the fix under test (scripts/ios_module_dylib.cmake), the wheel has
+    # build tag 1 and the module is a dylib, so the upload should pass.
     "skcdpure==0.1.0",
 ]
 

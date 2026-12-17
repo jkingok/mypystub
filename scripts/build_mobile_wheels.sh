@@ -24,6 +24,11 @@ SKCDPURE_VER="0.1.0"
 # Pinned so a later fix commit differs only by the fix. The build uses
 # scikit-build-core's defaults: no CMAKE_ARGS or SKBUILD_* overrides.
 SKBUILD_CORE_VER="1.2.0"
+# Fix under test: link the module as a dylib (scripts/ios_module_dylib.cmake).
+# The build tag gives the fixed wheel its own name, so it is built even when the
+# untagged (broken) wheel is in the wheelhouse, and pip prefers it.
+SKCD_BUILD_TAG="1"
+SKCD_DYLIB_FIX="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ios_module_dylib.cmake"
 
 FORCE_REBUILD="${FORCE_REBUILD:-0}"
 
@@ -92,8 +97,8 @@ plan_builds() {
     has_wheel "cffi-${CFFI_VER}-*android*arm64_v8a*.whl"                        || NEED_CFFI_AND_ARM64=1
     has_wheel "cffi-${CFFI_VER}-*android*x86_64*.whl"                         || NEED_CFFI_AND_X86_64=1
 
-    has_wheel "skcdpure-${SKCDPURE_VER}-*ios*arm64_iphonesimulator*.whl"        || NEED_SKCD_IOS_SIM=1
-    has_wheel "skcdpure-${SKCDPURE_VER}-*ios*arm64_iphoneos*.whl"               || NEED_SKCD_IOS_DEV=1
+    has_wheel "skcdpure-${SKCDPURE_VER}-${SKCD_BUILD_TAG}-*ios*arm64_iphonesimulator*.whl" || NEED_SKCD_IOS_SIM=1
+    has_wheel "skcdpure-${SKCDPURE_VER}-${SKCD_BUILD_TAG}-*ios*arm64_iphoneos*.whl"        || NEED_SKCD_IOS_DEV=1
     NEED_SKCD_ANY=$(( NEED_SKCD_IOS_SIM || NEED_SKCD_IOS_DEV ))
 
     NEED_CRYPTO_ANY=$(( NEED_CRYPTO_IOS_SIM || NEED_CRYPTO_IOS_DEV || NEED_CRYPTO_AND_ARM64 || NEED_CRYPTO_AND_X86_64 ))
@@ -125,7 +130,7 @@ plan_builds() {
     echo "    cryptography : ios_sim=$NEED_CRYPTO_IOS_SIM ios_dev=$NEED_CRYPTO_IOS_DEV and_arm64=$NEED_CRYPTO_AND_ARM64 and_x86_64=$NEED_CRYPTO_AND_X86_64"
     echo "    lxml         : ios_sim=$NEED_LXML_IOS_SIM ios_dev=$NEED_LXML_IOS_DEV and_arm64=$NEED_LXML_AND_ARM64 and_x86_64=$NEED_LXML_AND_X86_64"
     echo "    cffi         : and_arm64=$NEED_CFFI_AND_ARM64 and_x86_64=$NEED_CFFI_AND_X86_64"
-    echo "    skcdpure     : ios_sim=$NEED_SKCD_IOS_SIM ios_dev=$NEED_SKCD_IOS_DEV (scikit-build-sample-projects@${SKB_SAMPLES_REV:0:7})"
+    echo "    skcdpure     : ios_sim=$NEED_SKCD_IOS_SIM ios_dev=$NEED_SKCD_IOS_DEV (scikit-build-sample-projects@${SKB_SAMPLES_REV:0:7}, build tag ${SKCD_BUILD_TAG}, dylib fix)"
     echo "    openssl      : ios_sim=$NEED_OSSL_IOS_SIM ios_dev=$NEED_OSSL_IOS_DEV and_arm64=$NEED_OSSL_AND_ARM64 and_x86_64=$NEED_OSSL_AND_X86_64"
     echo "    xml2/xslt    : ios_sim=$NEED_XML_IOS_SIM ios_dev=$NEED_XML_IOS_DEV and_arm64=$NEED_XML_AND_ARM64 and_x86_64=$NEED_XML_AND_X86_64"
     echo "    libffi       : and_arm64=$NEED_FFI_AND_ARM64 and_x86_64=$NEED_FFI_AND_X86_64"
@@ -664,11 +669,12 @@ CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS=\"-L native=${PY_DEV_ARM64}\"" \
             CIBW_XBUILD_TOOLS="cmake ninja" \
             CIBW_TEST_SKIP="*" \
             CIBW_BUILD_VERBOSITY=1 \
-            CIBW_ENVIRONMENT="PIP_CONSTRAINT=${SKCD_CONSTRAINTS}" \
+            CIBW_ENVIRONMENT="PIP_CONSTRAINT=${SKCD_CONSTRAINTS} SKBUILD_WHEEL_BUILD_TAG=${SKCD_BUILD_TAG} CMAKE_ARGS=-DCMAKE_PROJECT_INCLUDE=${SKCD_DYLIB_FIX}" \
             uvx cibuildwheel --platform ios
-        # Show what kind of Mach-O the extension is (expect "bundle", the flaw)
+        # Show what kind of Mach-O the extension is (expect "dynamically linked
+        # shared library" with the fix; "bundle" is the flaw)
         local whl
-        for whl in "$WHEELHOUSE"/skcdpure-"${SKCDPURE_VER}"-*ios*.whl; do
+        for whl in "$WHEELHOUSE"/skcdpure-"${SKCDPURE_VER}"-"${SKCD_BUILD_TAG}"-*ios*.whl; do
             local tmp
             tmp="$(mktemp -d)"
             unzip -q "$whl" -d "$tmp"
