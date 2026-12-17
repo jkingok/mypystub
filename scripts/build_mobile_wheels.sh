@@ -576,6 +576,9 @@ build_needed_c_deps() {
 
     [[ "$NEED_FFI_AND_ARM64" -eq 1 ]] && build_android_libffi_target "android-arm64"  "aarch64-linux-android"
     [[ "$NEED_FFI_AND_X86_64" -eq 1 ]] && build_android_libffi_target "android-x86_64" "x86_64-linux-android"
+    # The last test above is false when libffi isn't needed; under set -e that
+    # status would end the script before any wheel is built
+    return 0
 }
 
 # ==============================================================================
