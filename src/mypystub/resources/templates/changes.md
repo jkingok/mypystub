@@ -1,5 +1,22 @@
 # What's New
 
+## 2026.12.17.1 (2026-12-17)
+
+### New
+
+- Bank Tracker joins the Claude examples: track bank balances, tiered interest and transfers between your accounts.
+- FuelWatch WA joins the examples under Contrib → Gemini: compare WA fuel prices after voucher discounts. The Claude examples now live under Contrib → Claude.
+- GitHub Releases now include the mobile wheels MyPyStub is built with, so your own Briefcase app can install them.
+- Android: Setup has a Theme choice. Keep Toga's Material 3 light or dark as the system is, or make it always light or always dark. It applies straight away.
+- t-arn has contributed FileBrowser as a demonstration of his taTogaLib to support the app. Thank you!
+
+### Fixed
+
+- On Android, the Documents link inside the app's data folder is gone: it confused people and sent Android 16's Files app round in a circle. Setup has a new switch, Show all folders in Files, to show the app's older files there instead (off by default).
+- On Android, Show all folders in Files no longer shows the wrong folder, or a folder Files can't read, when Files was already open. The switch now says a restart is needed: close Files and MyPyStub after changing it.
+- On Android, the README from older versions moves into the Documents folder as README.txt, so it shows in the Files app and the List. An empty Documents folder gets one too, so Files shows it on iPhone and iPad.
+- Plain-text files such as README.txt now wrap to the screen width instead of running off the side.
+
 ## 2026.12.11.2 (2026-12-11)
 
 ### New
@@ -146,20 +163,3 @@
 - On Windows and Linux the list's icons are loaded as icons, so the list no longer fails with an error about a missing path.
 - On the Script and Logs tabs the text fills the screen again after rotating or hiding the errors pane, and screens are laid out again when the window changes size.
 - On Android, a long press on a row now opens Info and Setup without also running the script.
-
-## 2026.11.13.1 (2026-11-13)
-
-### New
-
-- About shows the branch and commit of a build that isn't from main, so a test build can be told apart from a release.
-
-### Fixed
-
-- On Android, **Open Documents in Files** now opens your documents in the system Files browser (or the file picker), and browsing them there no longer crashes.
-
-## 2026.11.12.1 (2026-11-12)
-
-### New
-
-- Check for updates now first asks GitHub whether you are running the latest build of the app. If a newer build is out you're told straight away, with a link to what's new in it; otherwise it goes on to compare Python and the bundled packages as before.
-- Builds for Android are now automated, though they are functionally very incomplete.

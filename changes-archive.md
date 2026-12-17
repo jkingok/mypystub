@@ -1,5 +1,22 @@
 # What's New
 
+## 2026.11.13.1 (2026-11-13)
+
+### New
+
+- About shows the branch and commit of a build that isn't from main, so a test build can be told apart from a release.
+
+### Fixed
+
+- On Android, **Open Documents in Files** now opens your documents in the system Files browser (or the file picker), and browsing them there no longer crashes.
+
+## 2026.11.12.1 (2026-11-12)
+
+### New
+
+- Check for updates now first asks GitHub whether you are running the latest build of the app. If a newer build is out you're told straight away, with a link to what's new in it; otherwise it goes on to compare Python and the bundled packages as before.
+- Builds for Android are now automated, though they are functionally very incomplete.
+
 ## 2026.11.10.1 (2026-11-10)
 
 ### New
