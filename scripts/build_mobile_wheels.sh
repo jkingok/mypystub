@@ -15,6 +15,13 @@ LXML_VER="5.3.0"
 LIBFFI_VER="3.4.7"
 CFFI_VER="2.0.0"
 
+# PRIVATE TEST BUILD ONLY: scikit-build's core-c-hello sample (package skcdpure),
+# built unmodified, to show App Store Connect rejecting a scikit-build-core
+# extension module (a Mach-O bundle). Pinned to an upstream commit so anyone can
+# rebuild the same wheel from source.
+SKB_SAMPLES_REV="d58b85c7c63da86007a0441b7afd81106e088a6e"
+SKCDPURE_VER="0.1.0"
+
 FORCE_REBUILD="${FORCE_REBUILD:-0}"
 
 WORK_DIR="${WORK_DIR:-$HOME/Documents/mobile-wheel-build}"
@@ -66,6 +73,9 @@ plan_builds() {
     NEED_CFFI_AND_ARM64=0
     NEED_CFFI_AND_X86_64=0
 
+    NEED_SKCD_IOS_SIM=0
+    NEED_SKCD_IOS_DEV=0
+
     has_wheel "cryptography-${CRYPTOGRAPHY_VER}-*ios*arm64_iphonesimulator*.whl" || NEED_CRYPTO_IOS_SIM=1
     has_wheel "cryptography-${CRYPTOGRAPHY_VER}-*ios*arm64_iphoneos*.whl"        || NEED_CRYPTO_IOS_DEV=1
     has_wheel "cryptography-${CRYPTOGRAPHY_VER}-*android*arm64_v8a*.whl"         || NEED_CRYPTO_AND_ARM64=1
@@ -79,11 +89,15 @@ plan_builds() {
     has_wheel "cffi-${CFFI_VER}-*android*arm64_v8a*.whl"                        || NEED_CFFI_AND_ARM64=1
     has_wheel "cffi-${CFFI_VER}-*android*x86_64*.whl"                         || NEED_CFFI_AND_X86_64=1
 
+    has_wheel "skcdpure-${SKCDPURE_VER}-*ios*arm64_iphonesimulator*.whl"        || NEED_SKCD_IOS_SIM=1
+    has_wheel "skcdpure-${SKCDPURE_VER}-*ios*arm64_iphoneos*.whl"               || NEED_SKCD_IOS_DEV=1
+    NEED_SKCD_ANY=$(( NEED_SKCD_IOS_SIM || NEED_SKCD_IOS_DEV ))
+
     NEED_CRYPTO_ANY=$(( NEED_CRYPTO_IOS_SIM || NEED_CRYPTO_IOS_DEV || NEED_CRYPTO_AND_ARM64 || NEED_CRYPTO_AND_X86_64 ))
     NEED_LXML_ANY=$(( NEED_LXML_IOS_SIM || NEED_LXML_IOS_DEV || NEED_LXML_AND_ARM64 || NEED_LXML_AND_X86_64 ))
     NEED_CFFI_ANY=$(( NEED_CFFI_AND_ARM64 || NEED_CFFI_AND_X86_64 ))
 
-    NEED_IOS_ANY=$(( NEED_CRYPTO_IOS_SIM || NEED_CRYPTO_IOS_DEV || NEED_LXML_IOS_SIM || NEED_LXML_IOS_DEV ))
+    NEED_IOS_ANY=$(( NEED_CRYPTO_IOS_SIM || NEED_CRYPTO_IOS_DEV || NEED_LXML_IOS_SIM || NEED_LXML_IOS_DEV || NEED_SKCD_ANY ))
     NEED_ANDROID_ANY=$(( NEED_CRYPTO_AND_ARM64 || NEED_CRYPTO_AND_X86_64 || NEED_LXML_AND_ARM64 || NEED_LXML_AND_X86_64 || NEED_CFFI_AND_ARM64 || NEED_CFFI_AND_X86_64 ))
 
     # Native C dependencies are only needed if their consuming wheel is needed
@@ -108,6 +122,7 @@ plan_builds() {
     echo "    cryptography : ios_sim=$NEED_CRYPTO_IOS_SIM ios_dev=$NEED_CRYPTO_IOS_DEV and_arm64=$NEED_CRYPTO_AND_ARM64 and_x86_64=$NEED_CRYPTO_AND_X86_64"
     echo "    lxml         : ios_sim=$NEED_LXML_IOS_SIM ios_dev=$NEED_LXML_IOS_DEV and_arm64=$NEED_LXML_AND_ARM64 and_x86_64=$NEED_LXML_AND_X86_64"
     echo "    cffi         : and_arm64=$NEED_CFFI_AND_ARM64 and_x86_64=$NEED_CFFI_AND_X86_64"
+    echo "    skcdpure     : ios_sim=$NEED_SKCD_IOS_SIM ios_dev=$NEED_SKCD_IOS_DEV (scikit-build-sample-projects@${SKB_SAMPLES_REV:0:7})"
     echo "    openssl      : ios_sim=$NEED_OSSL_IOS_SIM ios_dev=$NEED_OSSL_IOS_DEV and_arm64=$NEED_OSSL_AND_ARM64 and_x86_64=$NEED_OSSL_AND_X86_64"
     echo "    xml2/xslt    : ios_sim=$NEED_XML_IOS_SIM ios_dev=$NEED_XML_IOS_DEV and_arm64=$NEED_XML_AND_ARM64 and_x86_64=$NEED_XML_AND_X86_64"
     echo "    libffi       : and_arm64=$NEED_FFI_AND_ARM64 and_x86_64=$NEED_FFI_AND_X86_64"
@@ -241,6 +256,12 @@ EOF
 # ==============================================================================
 download_sources() {
     cd "$SRC_DIR"
+
+    if [[ "$NEED_SKCD_ANY" -eq 1 && ! -d "scikit-build-sample-projects-${SKB_SAMPLES_REV}" ]]; then
+        echo "==> Downloading scikit-build-sample-projects @ ${SKB_SAMPLES_REV}..."
+        curl -fL "https://github.com/scikit-build/scikit-build-sample-projects/archive/${SKB_SAMPLES_REV}.tar.gz" -o "scikit-build-sample-projects-${SKB_SAMPLES_REV}.tar.gz"
+        tar -xzf "scikit-build-sample-projects-${SKB_SAMPLES_REV}.tar.gz"
+    fi
 
     if [[ "$NEED_OSSL_ANY" -eq 1 && ! -d "openssl-${OPENSSL_VER}" ]]; then
         echo "==> Downloading OpenSSL ${OPENSSL_VER}..."
@@ -618,6 +639,30 @@ CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS=\"-L native=${PY_DEV_ARM64}\"" \
             CIBW_ENVIRONMENT="WITH_XML2_CONFIG=${XML_PREFIX}/bin/xml2-config WITH_XSLT_CONFIG=${XML_PREFIX}/bin/xslt-config CFLAGS=\"-I${XML_PREFIX}/include/libxml2 -I${XML_PREFIX}/include\" LDFLAGS=\"-L${XML_PREFIX}/lib -lxml2 -lxslt -lexslt -lz -liconv\"" \
             uvx cibuildwheel --platform ios
     done
+
+    # 5c. skcdpure (iOS) - PRIVATE TEST BUILD: upstream core-c-hello, unmodified
+    local IOS_SKCD_BUILDS=()
+    [[ "$NEED_SKCD_IOS_SIM" -eq 1 ]] && IOS_SKCD_BUILDS+=("${PYTHON_TAG}-ios_arm64_iphonesimulator")
+    [[ "$NEED_SKCD_IOS_DEV" -eq 1 ]] && IOS_SKCD_BUILDS+=("${PYTHON_TAG}-ios_arm64_iphoneos")
+
+    if [[ "${#IOS_SKCD_BUILDS[@]}" -gt 0 ]]; then
+        cd "$SRC_DIR/scikit-build-sample-projects-${SKB_SAMPLES_REV}/projects/core-c-hello"
+        env CIBW_OUTPUT_DIR="$WHEELHOUSE" \
+            CIBW_ARCHS_IOS="arm64_iphonesimulator arm64_iphoneos" \
+            CIBW_BUILD="${IOS_SKCD_BUILDS[*]}" \
+            CIBW_XBUILD_TOOLS="cmake ninja" \
+            CIBW_TEST_SKIP="*" \
+            uvx cibuildwheel --platform ios
+        # Show what kind of Mach-O the extension is (expect "bundle", the flaw)
+        local whl
+        for whl in "$WHEELHOUSE"/skcdpure-"${SKCDPURE_VER}"-*ios*.whl; do
+            local tmp
+            tmp="$(mktemp -d)"
+            unzip -q "$whl" -d "$tmp"
+            echo "==> $(basename "$whl"): $(file -b "$tmp"/*.so)"
+            rm -rf "$tmp"
+        done
+    fi
 }
 
 build_android_wheels() {

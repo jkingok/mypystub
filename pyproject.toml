@@ -356,8 +356,8 @@ requires = [
     # (scikit-build-sample-projects), built unmodified for iOS by
     # cibuildwheel. Its extension is a Mach-O bundle, so App Store Connect
     # should reject the upload (ITMS-90124/90171/90210) as it did pybase64
-    # 1.5.3. Not on PyPI: put its iphoneos and iphonesimulator wheels in
-    # ./wheelhouse (find-links above).
+    # 1.5.3. Not on PyPI: scripts/build_mobile_wheels.sh builds it from a
+    # pinned upstream commit into the wheelhouse (find-links above).
     "skcdpure==0.1.0",
 ]
 
