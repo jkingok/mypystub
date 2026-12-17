@@ -86,7 +86,9 @@ def create(
         "documents": sorted({p.parts[0] for p in documents_files}),
         "config": [p.as_posix() for p in config_files],
     }
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(
+        archive, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False
+    ) as zf:
         zf.writestr(MANIFEST, json.dumps(manifest, indent=2))
         for relative in documents_files:
             zf.write(documents / relative, f"{DOCUMENTS}/{relative.as_posix()}")

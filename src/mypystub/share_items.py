@@ -52,7 +52,7 @@ def zip_project(folder: Path, destination: Path) -> Path:
     """
     destination.mkdir(parents=True, exist_ok=True)
     archive = destination / f"{folder.name}.zip"
-    with ZipFile(archive, "w", ZIP_DEFLATED) as zf:
+    with ZipFile(archive, "w", ZIP_DEFLATED, strict_timestamps=False) as zf:
         for item in sorted(folder.rglob("*")):
             relative = item.relative_to(folder)
             if item.is_file() and not skipped(relative):

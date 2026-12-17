@@ -103,7 +103,9 @@ def back_up(item: Path, now: datetime) -> Path:
     folder.mkdir(exist_ok=True)
     target = folder / backup_name(item, now)
     if item.is_dir():
-        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+        with zipfile.ZipFile(
+            target, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False
+        ) as archive:
             for file in sorted(f for f in item.rglob("*") if f.is_file()):
                 archive.write(file, file.relative_to(item).as_posix())
     else:

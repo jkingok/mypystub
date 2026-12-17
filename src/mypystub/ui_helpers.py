@@ -28,7 +28,7 @@ def create_source_zip(app: toga.App) -> Path:
     name = f"{app.formal_name.lower().replace(' ', '_')}-{app.version}-source.zip"
     app.paths.cache.mkdir(parents=True, exist_ok=True)
     dest = app.paths.cache / name
-    with ZipFile(dest, "w", ZIP_DEFLATED) as archive:
+    with ZipFile(dest, "w", ZIP_DEFLATED, strict_timestamps=False) as archive:
         for source in SOURCE_DIRS:
             for item in sorted(source.rglob("*")):
                 relative = item.relative_to(source)
