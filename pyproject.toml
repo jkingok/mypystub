@@ -352,6 +352,13 @@ requires = [
     "maxminddb>=2.8.2",
     "cytoolz>=1.1.0",
     "lru-dict >= 1.4.1; python_version <= '3.14'",
+    # PRIVATE TEST BUILD ONLY, never merge: scikit-build's core-c-hello sample
+    # (scikit-build-sample-projects), built unmodified for iOS by
+    # cibuildwheel. Its extension is a Mach-O bundle, so App Store Connect
+    # should reject the upload (ITMS-90124/90171/90210) as it did pybase64
+    # 1.5.3. Not on PyPI: put its iphoneos and iphonesimulator wheels in
+    # ./wheelhouse (find-links above).
+    "skcdpure==0.1.0",
 ]
 
 icon = "assets/icons/ios/icon"
