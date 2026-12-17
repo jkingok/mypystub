@@ -331,6 +331,9 @@ min_os_version = "15.0"
 #   Add it once BeeWare's mobile wheels have one; without it SVG icons are skipped.
 # - For the moment iOS needs bleeding edge packages of Toga
 # - optree omitted because it has an executable
+# - pybase64 is held below 1.5.3: from 1.5.3 (built with scikit-build-core) its
+#   iOS extension is a Mach-O bundle, not a dylib, and App Store Connect rejects
+#   the framework Briefcase wraps it in. Lift the cap once a release is a dylib.
 requires = [
     "toga-iOS @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=iOS",
     "std-nslog~=2.0.0; python_version < '3.14'",
@@ -345,7 +348,7 @@ requires = [
     "xxhash>=3.7.0",
     "mmh3>=5.2.0",
     "backports-zstd >= 1.4.0; python_version <= '3.13'",
-    "pybase64>=1.4.2",
+    "pybase64>=1.4.2,<1.5.3",
     "maxminddb>=2.8.2",
     "cytoolz>=1.1.0",
     "lru-dict >= 1.4.1; python_version <= '3.14'",
