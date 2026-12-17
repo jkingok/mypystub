@@ -21,6 +21,9 @@ CFFI_VER="2.0.0"
 # rebuild the same wheel from source.
 SKB_SAMPLES_REV="d58b85c7c63da86007a0441b7afd81106e088a6e"
 SKCDPURE_VER="0.1.0"
+# Pinned so a later fix commit differs only by the fix. The build uses
+# scikit-build-core's defaults: no CMAKE_ARGS or SKBUILD_* overrides.
+SKBUILD_CORE_VER="1.2.0"
 
 FORCE_REBUILD="${FORCE_REBUILD:-0}"
 
@@ -647,11 +650,18 @@ CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS=\"-L native=${PY_DEV_ARM64}\"" \
 
     if [[ "${#IOS_SKCD_BUILDS[@]}" -gt 0 ]]; then
         cd "$SRC_DIR/scikit-build-sample-projects-${SKB_SAMPLES_REV}/projects/core-c-hello"
-        env CIBW_OUTPUT_DIR="$WHEELHOUSE" \
+        local SKCD_CONSTRAINTS="$BUILD_TMP/skcdpure-constraints.txt"
+        echo "scikit-build-core==${SKBUILD_CORE_VER}" > "$SKCD_CONSTRAINTS"
+        echo "==> skcdpure: scikit-build-core ${SKBUILD_CORE_VER}, $(cmake --version | head -n 1), $(ninja --version | sed 's/^/ninja /')"
+        # env -u: scikit-build-core's defaults only, whatever the caller's shell has
+        env -u CMAKE_ARGS -u SKBUILD_CMAKE_ARGS -u SKBUILD_CMAKE_DEFINE \
+            CIBW_OUTPUT_DIR="$WHEELHOUSE" \
             CIBW_ARCHS_IOS="arm64_iphonesimulator arm64_iphoneos" \
             CIBW_BUILD="${IOS_SKCD_BUILDS[*]}" \
             CIBW_XBUILD_TOOLS="cmake ninja" \
             CIBW_TEST_SKIP="*" \
+            CIBW_BUILD_VERBOSITY=1 \
+            CIBW_ENVIRONMENT="PIP_CONSTRAINT=${SKCD_CONSTRAINTS}" \
             uvx cibuildwheel --platform ios
         # Show what kind of Mach-O the extension is (expect "bundle", the flaw)
         local whl
