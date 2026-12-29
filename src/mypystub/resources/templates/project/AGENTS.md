@@ -14,15 +14,18 @@ the platform's, through `togax_jkingok.back`, not a button on the screen.
 - `src/app_template/app.py`: the app; `main()` is its entry point. Add modules
   beside it as it grows.
 - `tests/`, `README.md`, `assets/src_icon.png`.
-- `pyproject.toml`: only what its TODO comments point to (description,
-  author, `requires-python`, `dependencies`, icon, iOS permissions).
+- `pyproject.toml`, in part: `[project]` (packages go in its `dependencies`,
+  never in a `requires`), `[dependency-groups]` and the `permission` lines.
+  Leave the `requires` lists, names, bundle and platform settings alone. The
+  skill's "`pyproject.toml` and Briefcase" says how to do each change.
 
 ## Not yours to edit
 
 Shared with MyPyStub and replaced when the project is updated:
 `src/app_template/bootstrap.py`, `__main__.py`, `hooks.py`, `script_tab.py`,
 `run_status.py`, `logfile.py`, `android/java/`,
-`generate_icons.py` and `.claude/skills/`.
+`generate_icons.py`, `tests/app_template.py` and `.claude/skills/`. Never edit
+`build/`: Briefcase generates it.
 
 ## Commands
 

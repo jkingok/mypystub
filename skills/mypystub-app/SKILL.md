@@ -10,6 +10,25 @@ a *project*: a Briefcase app that runs inside MyPyStub as it is, and also
 builds on a computer for iOS, Android and the desktop. These are the rules for
 writing the app so that all of these keep working.
 
+## Start from the project New makes
+
+**Never write a project from nothing**, and never run `briefcase new` or
+`briefcase convert`: neither gives the files MyPyStub needs. What you do depends
+on whether you can see the project's files:
+
+- **You can** (a folder, a repository, an attached zip): change those files, in
+  place, by the rules below.
+- **You can't** (a chat with nothing attached): tell the person to make one
+  first, with **New** on MyPyStub's List tab, a name, then **Project**. Then
+  give only `src/<package>/app.py` whole, plus any modules and tests you add,
+  each headed with its path. `<package>` is the name they typed in lower case,
+  with underscores (`Weather Now` is `weather_now`). Don't write
+  `pyproject.toml`, `bootstrap.py` or any other file of the template's from
+  memory: if a package is needed, give the one `dependencies = [...]` line and
+  say to put it over the one under `[project]`. MyPyStub can't edit files inside
+  a project, so they do this in a text editor. An app that fits in one file is
+  easier for them as a script (the mypystub-script skill): say so.
+
 ## The shape of an app
 
 - `src/<package>/app.py` is the app. Its `main()` is the entry point.
@@ -134,7 +153,7 @@ Everything but `back`, `clipboard`, `share`, `detailed_list`, `tabs` and
   anything else that starts a process, and no separate executables. Each app
   is **sandboxed**: it sees its own folders, not the rest of the device.
   Threads work. Network access works, but ask for nothing the user hasn't
-  allowed (see the permissions in `pyproject.toml`).
+  allowed (see the permissions under `pyproject.toml` below).
 - **Android** runs Python through Chaquopy; Back is the system's Back gesture.
   In MyPyStub it goes to `togax_jkingok.back`'s handlers; in the built app the
   bootstrap sends it through `content_stack`.
@@ -158,11 +177,43 @@ They're shared with MyPyStub, and updating the project replaces them:
 - `src/<package>/bootstrap.py` and `src/<package>/__main__.py`
 - `src/<package>/hooks.py`, `script_tab.py`, `run_status.py` and `logfile.py`
 - `android/java/` and `generate_icons.py`
+- `tests/<package>.py`, which starts pytest for `briefcase dev --test`
 - this skill, `.claude/skills/mypystub-app/SKILL.md`
 
-In `pyproject.toml`, change only what its TODO comments point to: the
-description, the author, `requires-python`, `dependencies`, the icon, and the
-iOS permissions the app actually uses.
+## `pyproject.toml` and Briefcase
+
+Edit the file that's there, a line at a time, keeping its comments; never
+regenerate it. Two programs read it. **MyPyStub** reads only `[project]` and
+`[tool.stub_launcher]`. **Briefcase** reads `[project]` and `[tool.briefcase]`,
+and adds `[project]`'s `dependencies` to the app's `requires` itself.
+
+| To | Do |
+|---|---|
+| Add a package | Add it to `dependencies` under `[project]`, and only there. In a `requires` it would be missing inside MyPyStub |
+| Add one for a single platform | The same, with a marker: `"name; sys_platform == 'android'"` (or `'ios'`) |
+| Add a development tool | `[dependency-groups]` `dev` (`uv add --dev name`), never `dependencies` |
+| Change the description, author, licence, version or `requires-python` | Edit it under `[project]`; don't repeat it under `[tool.briefcase]` |
+| Change the icon | Replace `assets/src_icon.png` and run `uv run generate_icons.py`; leave the `icon` keys alone |
+| Ask for a permission | A cross-platform `permission.<name>` line in the app's table: `camera`, `microphone`, `photo_library`, `coarse_location`, `fine_location`, `background_location` or `bluetooth`, with the reason the user is shown. Remove those the app doesn't use |
+| Declare something else a platform needs | Only when the code uses it: add an `info."Key"` line for iOS, or to the Android manifest text, without changing what's there |
+| Rename the app, or change its bundle | Don't edit it: `name`, `bundle`, `formal_name`, `display_name`, the table names and `entry_point` are repeated in `bootstrap.py` and `android/java/`. Make a new project with New, which asks for them, and move `app.py`, your modules, tests and `dependencies` there |
+
+**Leave everything else alone,** even if it looks old or odd: the `requires`
+lists (Toga comes from a git branch on purpose, the one MyPyStub has; don't swap
+it for a PyPI version), `sources`, `test_sources`, and the Gradle, manifest and
+Debian settings. The one exception is a missing or older `togax-jkingok` (see
+above). Don't add a `[build-system]`: the project isn't built as a package. If
+Briefcase or pip fails on a line you didn't write, tell the person what it said
+rather than rewriting the file.
+
+**Briefcase's output isn't source.** Never edit anything in `build/`: it's
+generated from `pyproject.toml` and `src/`. After a change:
+
+- code only: `briefcase run iOS -u` (or `android -u`); `briefcase dev` needs
+  nothing.
+- `dependencies`: add `-r` (`briefcase dev -r`, `briefcase run iOS -u -r`).
+- permissions, `info` or the Android settings: `briefcase create iOS` (or
+  `android`) again, since an update doesn't redo those.
 
 ## Conventions
 
@@ -175,7 +226,8 @@ iOS permissions the app actually uses.
 
 ## Checking your work
 
-- `briefcase dev` runs it on the computer; `uv run pytest` runs the tests.
+- `briefcase dev` runs it on the computer; `uv run pytest` runs the tests, and
+  `uv run ruff check .` the lint.
 - To try it in MyPyStub, share the project folder to the phone (or copy it,
   and use **Paste** on the List tab), then tap it.
 - Check it both ways: inside MyPyStub (Back is the platform's on a phone, with

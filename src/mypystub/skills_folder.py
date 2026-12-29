@@ -82,8 +82,10 @@ APP = Skill(
     "mypystub-app",
     "MyPyStub app skill",
     "Make it as a MyPyStub project: a Briefcase app that runs inside MyPyStub "
-    "on an iPhone or Android, and on its own. Give each file in its own code "
-    "block, headed with its path in the project.",
+    "on an iPhone or Android, and on its own. Start from the project that "
+    "MyPyStub's New makes: give only the files you add or change, each in its "
+    "own code block, headed with its path in the project, and never a whole "
+    "pyproject.toml.",
 )
 SKILLS = (SCRIPT, APP)
 

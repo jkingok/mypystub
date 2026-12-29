@@ -3,6 +3,11 @@
 # `briefcase dev`, `briefcase run iOS`, `briefcase run android`.
 #
 # MyPyStub has no editor for this file; change it in any text editor.
+#
+# Yours to change: [project], [dependency-groups] and the permission lines.
+# Leave the rest as it is: names and the bundle are repeated in bootstrap.py and
+# android/java, so to rename the app make a new project with New and move app.py
+# there.
 
 # Everything about the app itself is here, once: Briefcase reads the version,
 # description, author, Python and dependencies from [project], and MyPyStub
@@ -19,7 +24,25 @@ requires-python = ">=3.13"
 # TODO: add the packages your app imports, such as "httpx>=0.28".
 # MyPyStub installs them when it runs the project, and Briefcase adds them to
 # the built app.
+# Always here, never in a `requires` below: MyPyStub doesn't read those.
 dependencies = []
+
+# For `uv run pytest` and `uv run ruff` on a computer only: neither MyPyStub nor
+# Briefcase reads this
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+    "toga-core @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=core",
+    "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+extend-exclude = ["generate_icons.py"]  # MyPyStub's own, not yours to fix
 
 [tool.stub_launcher]
 # How MyPyStub runs it: the same entry point as `briefcase dev`
@@ -41,9 +64,9 @@ requires = [
     # Toga's backends come from git, so their toga-core and travertino must too
     "toga-core @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=core",
     # Optional: the Script tab's Experimental Console (toga-console), used when
-    # it's installed. Without it the Script tab shows plain output. Pinned to a
-    # commit, as Toga is
-    "toga-console @ git+https://github.com/beeware/toga-console@8b08eb11269cb8cdbbb4735d461bcf3b99269a88",
+    # it's installed. Without it the Script tab shows plain output. From the
+    # same place as MyPyStub's, as Toga is
+    "toga-console @ git+https://github.com/jkingok/beeware-toga-console@testing/break-pin",
     "travertino @ git+https://github.com/jkingok/beeware-toga.git@claude/project-thread-uixfl1#subdirectory=travertino",
     # Optional: SafeArea, Back and other phone-first widgets, used when
     # installed (as the Script tab's shared modules do)
@@ -58,7 +81,8 @@ icon = "assets/icons/png/icon-512"
 splash_background_color = "#7f7f7f"
 
 # The same hardware permissions as MyPyStub, so what works there works here.
-# TODO: remove any your app doesn't use: App Review rejects unused ones.
+# TODO: remove any your app doesn't use: App Review rejects unused ones. These
+# serve iOS, Android and macOS alike; say why your app asks.
 permission.fine_location = "App Template may use your precise location."
 permission.camera = "App Template may take photos or video."
 permission.photo_library = "App Template may save images to your photo library."
