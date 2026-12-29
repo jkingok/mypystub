@@ -5,6 +5,10 @@ MyPyStub launcher on iOS and Android, and on its own as a Briefcase app. Keep
 both working. The full rules are in the skill,
 `.claude/skills/mypystub-app/SKILL.md`; read it before changing anything.
 
+Prefer `togax_jkingok` (Back, SafeArea, the clipboard, sharing and more; the
+skill lists it) to native code or your own version. Back on iOS and Android is
+the platform's, through `togax_jkingok.back`, not a button on the screen.
+
 ## Yours to edit
 
 - `src/app_template/app.py`: the app; `main()` is its entry point. Add modules

@@ -140,7 +140,7 @@ def test_in_the_launcher_it_takes_over_with_a_back_button(
     assert window.content is launcher
 
 
-def test_as_an_app_of_its_own_back_is_hidden(app: toga.App, made: Any) -> None:
+def test_as_an_app_of_its_own_there_is_no_back(app: toga.App, made: Any) -> None:
     """With no content_stack (the bootstrap keeps none), Back has nowhere to go."""
     the_app, _ = made
     window = app.main_window
@@ -149,7 +149,8 @@ def test_as_an_app_of_its_own_back_is_hidden(app: toga.App, made: Any) -> None:
         if hasattr(window, "content_stack"):
             delattr(window, "content_stack")
         the_app.build(app)
-        assert _button(window.content, "‹ Back").style.visibility == "hidden"
+        with pytest.raises(AssertionError, match="no ‹ Back button"):
+            _button(window.content, "‹ Back")
     finally:
         window.title, window.content = saved[0], saved[1]
         if saved[2] is not None:

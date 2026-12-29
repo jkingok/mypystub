@@ -42,11 +42,14 @@ Pick one; they can't be mixed in one screen.
    - **The takeover protocol:** if `main_window` has a `content_stack` (a
      list), build your screen first, then push `(window.title, window.content)`
      onto it and show yours (so a screen that fails to build leaves MyPyStub's
-     as it was), show a **Back** button, and on Back pop and restore. Don't hold
-     `main()` open with a `threading.Event`: the run lasts until your screen is
-     popped. Without a
-     `content_stack` there's nothing to go back to: hide Back. The template's
-     `app.py` shows how. It is plain Toga, so the app needs no MyPyStub API.
+     as it was), and on Back pop and restore. Don't hold `main()` open with a
+     `threading.Event`: the run lasts until your screen is popped. Without a
+     `content_stack` there's nothing to go back to: show no Back. It is plain
+     Toga, so the app needs no MyPyStub API.
+   - **Back is the platform's on iOS and Android:** the ‹ in the navigation
+     bar, or Android's Back gesture, from `togax_jkingok.back` (see below).
+     Show a **Back** button of your own only where that isn't available, never
+     both. The template's `app.py` shows how.
 3. **Web-based ("Positron"):** the UI is HTML, CSS and JavaScript in a
    `toga.WebView` that takes over the window as in 2. Give the page with
    `webview.set_content("http://localhost/", html)` (the WebView's constructor
@@ -59,20 +62,71 @@ Pick one; they can't be mixed in one screen.
 
 ## What the code may use
 
-- **Standard Python, Toga, Rubicon (iOS) and Chaquopy's `java` (Android).**
-  Never `import mypystub`: the app must run without the launcher.
+- **Standard Python, Toga, `togax_jkingok` (below), Rubicon (iOS) and
+  Chaquopy's `java` (Android).** Never `import mypystub`: the app must run without the launcher.
 - **Only the part of Toga that iOS, Android and the desktop all have.**
   Check each widget in Toga's backend docs before using it: `Table` and
   `Tree`, for instance, aren't on iOS (use `DetailedList`).
-- **Anything more goes in a platform-guarded bridge:** one small module per
-  feature, with the native code inside `if sys.platform == "ios":` (Rubicon,
-  `toga_iOS.libs`; `ObjCClass` only for classes `toga_iOS.libs` doesn't
-  provide) and `if sys.platform == "android":` (`from java import jclass`),
+- **Anything neither Toga nor `togax_jkingok` has goes in a platform-guarded
+  bridge:** one small module per feature, with the native code inside
+  `if sys.platform == "ios":` (Rubicon, `toga_iOS.libs`; `ObjCClass` only for
+  classes `toga_iOS.libs` doesn't provide) and
+  `if sys.platform == "android":` (`from java import jclass`),
   and a plain fallback everywhere else, so it imports and does something
   sensible on every platform.
 - **Dependencies:** pure-Python packages where feasible. Otherwise a package
   must have binary wheels for **both iOS and Android on PyPI**. Nothing that
   needs a compiler or a separate executable at install time.
+
+## togax_jkingok: phone features Toga lacks
+
+[`togax_jkingok`](https://github.com/jkingok/togax-jkingok) is a plain Toga
+extension that MyPyStub bundles and the template's `pyproject.toml` already
+requires. **Use `back` for every screen that can go back**, and the rest where
+it fits, before writing native code or a widget of your own:
+
+| Use | For |
+|---|---|
+| `back` | Back where the platform puts it: iOS's bar button, Android's system Back |
+| `SafeArea`, `SafeColumn` (`Insets`) | A screen's outer box, clear of the notch, home indicator and keyboard |
+| `OrientationBox` | Two widgets: stacked in portrait, side by side in landscape |
+| `Collapsible` | A section whose heading shows or hides it |
+| `EditableList` | A list with buttons to add, edit, delete and reorder |
+| `LabelledProgress`, `LabelledActivity`, `LabelledSelection` | A control with its label or count beside it |
+| `clipboard` | `write_text(text)`; `await read(folder)` for copied text or a file |
+| `share` | `share_file(path)`: the share sheet, or the file manager on a desktop. On Android, only a small text file unless `android_uri` is given |
+| `relayout`, `relayout_on_resize`, `refresh_on_new_width` | Laying content out again when Toga doesn't, as after rotation |
+| `detailed_list` | `tint_icon` (row icons in the text's colour), `clear_selection` |
+| `use_detailed_list`, `use_sized_tabs` (`tabs`), `use_scene_window` | Backend fixes. MyPyStub has already applied them; only an app of its own calls the first two, before its first such widget. Importing the package does the third |
+| `incoming` | Files other apps send an app of its own. Leave it alone inside MyPyStub: its one handler is the launcher's |
+
+Everything but `back`, `clipboard`, `share`, `detailed_list`, `tabs` and
+`incoming` (modules) is imported by name: `from togax_jkingok import SafeColumn`.
+
+**Back, for each screen:**
+
+1. Import it optionally (`except ImportError:` leaves `back = None`), and add
+   your own Back button only if `back` is None or `back.system_back()` is false.
+2. Once the screen shows, call
+   `remove = back.add_handler(app, showing, go_back)`, then `back.update()`.
+   `showing()` says whether this screen is the one on show; `go_back()` returns
+   whether it went back. The handler added last is asked first, so a deeper
+   screen's comes before this one's, and this one's before MyPyStub's.
+3. When it's popped, call `remove()` and `back.update()`.
+
+- **On its own, the app has no `content_stack`.** To open deeper screens there,
+  make one after the first screen shows (`window.content_stack = []`) and push
+  to it: the bootstrap's Android Back pops that stack, and your handlers serve
+  iOS. The bootstrap's Restart calls `main()` again with that stack still on
+  the window, so remember that it's yours: empty it, and show no Back on the
+  first screen.
+- **Without the template's bootstrap,** call `back.prepare()` before making the
+  `toga.App`, or Android's Back won't reach your handlers. Never call it when
+  `toga.App.app` already exists.
+- **An older project** may lack the requirement, or have an earlier tag. Add
+  `"togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.2.0"` to the
+  app's `requires` in `pyproject.toml` (it isn't on PyPI). Inside MyPyStub its
+  bundled copy is used, whatever the tag.
 
 ## The platforms
 
@@ -81,8 +135,9 @@ Pick one; they can't be mixed in one screen.
   is **sandboxed**: it sees its own folders, not the rest of the device.
   Threads work. Network access works, but ask for nothing the user hasn't
   allowed (see the permissions in `pyproject.toml`).
-- **Android** runs Python through Chaquopy; Back is the system's Back gesture,
-  which the bootstrap sends through `content_stack`.
+- **Android** runs Python through Chaquopy; Back is the system's Back gesture.
+  In MyPyStub it goes to `togax_jkingok.back`'s handlers; in the built app the
+  bootstrap sends it through `content_stack`.
 - **Desktop (macOS, Windows, Linux):** everything above still applies, so that
   the same code runs on the phones. Platform features need a fallback here,
   not a crash.
@@ -123,8 +178,9 @@ iOS permissions the app actually uses.
 - `briefcase dev` runs it on the computer; `uv run pytest` runs the tests.
 - To try it in MyPyStub, share the project folder to the phone (or copy it,
   and use **Paste** on the List tab), then tap it.
-- Check it both ways: inside MyPyStub (Back shown, returns to the launcher)
-  and standalone (Back hidden).
+- Check it both ways: inside MyPyStub (Back is the platform's on a phone, with
+  no second button on the screen, and returns to the launcher) and standalone
+  (no Back on the first screen).
 
 ## Version notes
 

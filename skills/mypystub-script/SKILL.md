@@ -74,6 +74,12 @@ if __name__ == "__main__":
 
    import toga
 
+   back: Any = None  # Back where the platform puts it, if togax_jkingok is there
+   try:
+       from togax_jkingok import back
+   except ImportError:  # not installed: a Back button on the screen instead
+       pass
+
 
    def build(app: toga.App) -> None:
        """Make the screen. Runs on the app's main thread."""
@@ -82,27 +88,33 @@ if __name__ == "__main__":
        # MyPyStub keeps a stack of screens; push its screen to go back to
        stack: list[Any] | None = getattr(window, "content_stack", None)
 
-       def back(widget: toga.Widget) -> None:
-           if stack:
-               window.title, window.content = stack.pop()
+       platform_back = back is not None and back.system_back()
 
-       screen = toga.Column(
-           margin=8,
-           children=[
-               toga.Button(
-                   "‹ Back",
-                   on_press=back,
-                   visibility="visible" if stack is not None else "hidden",
-               ),
-               toga.Label("Hello"),
-           ],
-       )
+       def go_back(widget: Any = None) -> bool:
+           if not stack or window.content is not screen:
+               return False
+           window.title, window.content = stack.pop()
+           if platform_back:
+               remove_handler()  # Back is MyPyStub's again
+               back.update()
+           return True
+
+       children: list[toga.Widget] = [toga.Label("Hello")]
+       if stack is not None and not platform_back:
+           children.insert(0, toga.Button("‹ Back", on_press=go_back))
+       screen = toga.Column(margin=8, children=children)
        # Push only once the screen is built: if building fails, MyPyStub's
        # screen stays as it was, and the run ends with the error
        if stack is not None:
            stack.append((window.title, window.content))
        window.title = "Tip calculator"
        window.content = screen
+       if stack is not None and back is not None and platform_back:
+           # Asked before MyPyStub's own handler while this screen shows
+           remove_handler = back.add_handler(
+               app, lambda: window.content is screen, go_back
+           )
+           back.update()
 
 
    class Standalone(toga.App):
@@ -125,6 +137,11 @@ if __name__ == "__main__":
    Every change to widgets from another thread goes through
    `app.loop.call_soon_threadsafe(...)`; event handlers already run on the
    main thread. Long work goes on a `threading.Thread`, never in a handler.
+
+   **Back is the platform's on iOS and Android** (see *togax_jkingok* below).
+   Keep the pattern above: show a `‹ Back` button only where
+   `back.system_back()` is false, never both. A screen opened from this one
+   does the same again: push this one, show its own, add its own handler.
 3. **A web page (HTML, CSS and JavaScript).** Two ways, and pick the first
    that fits:
    - **Standalone HTML, no Python:** if the page needs no Python (a calculator,
@@ -165,6 +182,12 @@ if __name__ == "__main__":
 
    import toga
 
+   back: Any = None  # Back where the platform puts it, if togax_jkingok is there
+   try:
+       from togax_jkingok import back
+   except ImportError:  # not installed: a Back button on the screen instead
+       pass
+
    PAGE = """<!DOCTYPE html>
    <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
    <style>body { font-family: -apple-system, sans-serif; margin: 16px; }</style>
@@ -186,25 +209,32 @@ if __name__ == "__main__":
        assert isinstance(window, toga.MainWindow)
        stack: list[Any] | None = getattr(window, "content_stack", None)
 
-       def back(widget: toga.Widget) -> None:
-           if stack:
-               window.title, window.content = stack.pop()
+       platform_back = back is not None and back.system_back()
+
+       def go_back(widget: Any = None) -> bool:
+           if not stack or window.content is not screen:
+               return False
+           window.title, window.content = stack.pop()
+           if platform_back:
+               remove_handler()  # Back is MyPyStub's again
+               back.update()
+           return True
 
        web = toga.WebView(flex=1)
-       screen = toga.Column(
-           children=[
-               toga.Button(
-                   "‹ Back",
-                   on_press=back,
-                   visibility="visible" if stack is not None else "hidden",
-               ),
-               web,
-           ],
-       )
+       children: list[toga.Widget] = [web]
+       if stack is not None and not platform_back:
+           children.insert(0, toga.Button("‹ Back", on_press=go_back))
+       screen = toga.Column(children=children)
        if stack is not None:  # pushed once the screen is built
            stack.append((window.title, window.content))
        window.title = "Colour picker"
        window.content = screen
+       if stack is not None and back is not None and platform_back:
+           # Asked before MyPyStub's own handler while this screen shows
+           remove_handler = back.add_handler(
+               app, lambda: window.content is screen, go_back
+           )
+           back.update()
        web.set_content("http://localhost/", PAGE)
 
 
@@ -248,6 +278,38 @@ if __name__ == "__main__":
    To serve several files instead of one HTML string, run `http.server` on
    `127.0.0.1` (port 0) in a daemon thread, and set `webview.url` to it.
 
+## togax_jkingok: phone features Toga lacks
+
+MyPyStub bundles [`togax_jkingok`](https://github.com/jkingok/togax-jkingok), a
+plain Toga extension. **Use `back` in every script with a Toga screen**, and
+the rest where it fits, before writing native code or a widget of your own:
+
+| Use | For |
+|---|---|
+| `back` | Back where the platform puts it: iOS's bar button, Android's system Back |
+| `SafeArea`, `SafeColumn` (`Insets`) | A screen's outer box, clear of the notch, home indicator and keyboard |
+| `OrientationBox` | Two widgets: stacked in portrait, side by side in landscape |
+| `Collapsible` | A section whose heading shows or hides it |
+| `EditableList` | A list with buttons to add, edit, delete and reorder |
+| `LabelledProgress`, `LabelledActivity`, `LabelledSelection` | A control with its label or count beside it |
+| `clipboard` | `write_text(text)`; `await read(folder)` for copied text or a file |
+| `share` | `share_file(path)`: the share sheet, or the file manager on a desktop. On Android, only a small text file unless `android_uri` is given |
+| `relayout`, `relayout_on_resize`, `refresh_on_new_width` | Laying content out again when Toga doesn't, as after rotation |
+| `detailed_list` | `tint_icon` (row icons in the text's colour), `clear_selection` |
+| `use_detailed_list`, `use_sized_tabs` (`tabs`), `use_scene_window` | Backend fixes. MyPyStub has already applied them; only an app of its own calls the first two, before its first such widget. Importing the package does the third |
+| `incoming` | Files other apps send an app of its own. Leave it alone inside MyPyStub: its one handler is the launcher's |
+
+Everything but `back`, `clipboard`, `share`, `detailed_list`, `tabs` and
+`incoming` (modules) is imported by name: `from togax_jkingok import SafeColumn`.
+
+- **`back` alone: import it optionally**, as in the examples, and leave it out
+  of `dependencies`. On a computer the script then shows its own Back button.
+- **Anything else: either** import it optionally with a plain Toga fallback
+  (`SafeColumn = toga.Column` in the `except ImportError:`), **or** import it
+  plainly and add it to `dependencies`, so `uv run` can install it. It isn't
+  on PyPI, so give its URL; MyPyStub uses its own copy whatever the tag:
+  `"togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.2.0"`.
+
 ## Limits (iOS and Android)
 
 - **Only the part of Toga that iOS, Android and the desktop all have.** No
@@ -278,9 +340,10 @@ if __name__ == "__main__":
   a page that needs Python uses the WebView script. Neither uses a name from
   the "doesn't exist" list.
 - It runs with `uv run name.py` on a computer: the Toga window opens with
-  Back hidden, or the console script finishes.
-- Inside MyPyStub, Back returns to the launcher, and nothing changes widgets
-  off the main thread.
+  no Back, or the console script finishes.
+- Inside MyPyStub, Back returns to the launcher: the platform's Back on iOS
+  and Android, through `togax_jkingok.back`, with no second Back button on the
+  screen. Nothing changes widgets off the main thread.
 - Type hints and docstrings on functions; lines of at most 88 characters.
 
 ## Version notes
