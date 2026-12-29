@@ -10,10 +10,16 @@ Fetches live RSS data from fuelwatch.wa.gov.au, provides collapsible
 search filters, shows live countdowns to 6am expiry and 2:30pm release,
 fetches brand logos with local caching, displays Min/Mean/Max net prices,
 sorts by true price or crow-flies distance, and opens a map on tap.
+
+Feeds are cached until FuelWatch next publishes (6am and 2:30pm WA time), so
+changing the sort or going back to a filter used earlier doesn't download
+again. Distance sorting follows your location while it is selected; pull the
+list down to refresh the location fix.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -28,7 +34,7 @@ import urllib.request
 import webbrowser
 import xml.etree.ElementTree as ET
 import zlib
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from datetime import time as dt_time
 from pathlib import Path
@@ -43,6 +49,12 @@ log = logging.getLogger(__name__)
 FEED_URL = "https://www.fuelwatch.wa.gov.au/fuelwatch/fuelWatchRSS"
 USER_AGENT = "FuelWatchMyPyStub/1.0 (https://www.fuelwatch.wa.gov.au)"
 WA_TZ = ZoneInfo("Australia/Perth")
+# FuelWatch publishes tomorrow's prices at 2:30pm and they take effect at 6am
+REFRESH_TIMES = (dt_time(6, 0), dt_time(14, 30))
+# Don't ask the logo services again for a brand they had no logo for this soon
+LOGO_RETRY = timedelta(days=7)
+# Re-sort by distance once you have moved this far from the last sort
+RESORT_KM = 0.5
 
 FUEL_TYPES: list[tuple[str, str]] = [
     ("Unleaded Petrol (ULP)", "1"),
@@ -180,11 +192,17 @@ def format_fuelwatch_timers(now: datetime | None = None) -> str:
     return f"6am Expire: {until_6am}  |  2:30pm Release: {until_230pm}"
 
 
+def cache_expiry(fetched_at: datetime) -> datetime:
+    """When a feed fetched at `fetched_at` goes stale: FuelWatch's next update."""
+    local = fetched_at.astimezone(WA_TZ)
+    return min(_next_occurrence(local, at) for at in REFRESH_TIMES)
+
+
 def app_storage_dir(subdir: str) -> Path:
     """Return a writable directory inside Toga app paths or user home."""
     app = toga.App.app
     if app is not None:
-        base = Path(app.paths.cache if subdir == "icons" else app.paths.data)
+        base = Path(app.paths.cache if subdir != "data" else app.paths.data)
     else:
         base = Path.home() / ".fuelwatch_mypystub" / subdir
     base.mkdir(parents=True, exist_ok=True)
@@ -288,23 +306,42 @@ def _fetch_remote_logo_png(domain: str) -> bytes | None:
     return None
 
 
-def brand_icon_path(brand: str, fetch_remote: bool = True) -> Path:
-    """Return cached brand logo PNG path, fetching remotely or building a badge."""
+def _icon_paths(brand: str) -> tuple[Path, Path, Path]:
+    """The downloaded logo, fallback badge and last-try marker for `brand`."""
     clean_brand = brand.strip() or "Independent"
     slug = hashlib.md5(clean_brand.encode("utf-8")).hexdigest()[:12]
     icons_dir = app_storage_dir("icons")
-    real_logo = icons_dir / f"logo_{slug}.png"
+    return (
+        icons_dir / f"logo_{slug}.png",
+        icons_dir / f"badge_{slug}.png",
+        icons_dir / f"tried_{slug}",
+    )
+
+
+def needs_logo_fetch(brand: str) -> bool:
+    """Whether to ask the logo services for `brand`: no logo, and not tried lately."""
+    real_logo, _, tried = _icon_paths(brand)
+    if real_logo.exists():
+        return False
+    if tried.exists():
+        return time.time() - tried.stat().st_mtime >= LOGO_RETRY.total_seconds()
+    return True
+
+
+def brand_icon_path(brand: str, fetch_remote: bool = True) -> Path:
+    """Return cached brand logo PNG path, fetching remotely or building a badge."""
+    clean_brand = brand.strip() or "Independent"
+    real_logo, fallback_badge, tried = _icon_paths(clean_brand)
     if real_logo.exists():
         return real_logo
 
-    fallback_badge = icons_dir / f"badge_{slug}.png"
-    if fetch_remote:
+    if fetch_remote and needs_logo_fetch(clean_brand):
         domain = _domain_for_brand(clean_brand)
-        if domain:
-            png_bytes = _fetch_remote_logo_png(domain)
-            if png_bytes:
-                real_logo.write_bytes(png_bytes)
-                return real_logo
+        png_bytes = _fetch_remote_logo_png(domain) if domain else None
+        if png_bytes:
+            real_logo.write_bytes(png_bytes)
+            return real_logo
+        tried.touch()
 
     if not fallback_badge.exists():
         _write_fallback_badge(fallback_badge, clean_brand)
@@ -393,46 +430,6 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2.0 * radius_km * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
 
 
-def get_current_coords() -> tuple[float, float] | None:
-    """Read current latitude and longitude on iOS/Android, with a fallback."""
-    if sys.platform == "ios":
-        try:
-            from rubicon.objc import ObjCClass  # type: ignore[import-not-found]
-
-            CLLocationManager = ObjCClass("CLLocationManager")
-            mgr = CLLocationManager.alloc().init()
-            mgr.requestWhenInUseAuthorization()
-            loc = mgr.location
-            for _ in range(8):
-                if loc is not None and loc.coordinate is not None:
-                    break
-                time.sleep(0.15)
-                loc = mgr.location
-            if loc is not None:
-                coord = loc.coordinate
-                lat = float(coord.latitude)
-                lon = float(coord.longitude)
-                if not (lat == 0.0 and lon == 0.0):
-                    return (lat, lon)
-        except Exception:
-            log.debug("iOS location lookup failed", exc_info=True)
-    elif sys.platform == "android":
-        try:
-            from android import mActivity  # type: ignore[import-not-found]
-            from jnius import autoclass  # type: ignore[import-not-found]
-
-            Context = autoclass("android.content.Context")
-            loc_mgr = mActivity.getSystemService(Context.LOCATION_SERVICE)
-            if loc_mgr is not None:
-                for provider in ("gps", "network", "fused"):
-                    loc = loc_mgr.getLastKnownLocation(provider)
-                    if loc is not None:
-                        return (float(loc.getLatitude()), float(loc.getLongitude()))
-        except Exception:
-            log.debug("Android location lookup failed", exc_info=True)
-    return None
-
-
 def fetch_single_fuel(
     fuel_label: str,
     product: str,
@@ -479,18 +476,134 @@ def fetch_single_fuel(
     return results
 
 
+class FeedCache:
+    """Downloaded feeds, kept until FuelWatch next updates its prices.
+
+    Saved to `path` too, so reopening the app doesn't download them again.
+    """
+
+    def __init__(self, path: Path | None = None) -> None:
+        self.path = path
+        self._lock = threading.Lock()
+        self._entries: dict[str, tuple[datetime, list[StationPrice]]] = {}
+        self._load()
+
+    @staticmethod
+    def key(
+        fuel_label: str,
+        product: str,
+        day: str,
+        area_params: dict[str, str],
+        suburb: str,
+    ) -> str:
+        """The cache key for one feed request."""
+        query = [product, day, sorted(area_params.items()), suburb.strip().lower()]
+        return json.dumps([fuel_label, *query])
+
+    def get(self, key: str, now: datetime | None = None) -> list[StationPrice] | None:
+        """The stations saved under `key`, or None if missing or stale."""
+        current = now if now is not None else datetime.now(WA_TZ)
+        with self._lock:
+            entry = self._entries.get(key)
+        if entry is None or current >= cache_expiry(entry[0]):
+            return None
+        return entry[1]
+
+    def put(
+        self, key: str, stations: list[StationPrice], now: datetime | None = None
+    ) -> None:
+        """Save a freshly downloaded feed."""
+        fetched = now if now is not None else datetime.now(WA_TZ)
+        with self._lock:
+            self._entries[key] = (fetched, stations)
+        self._save()
+
+    def expires(self, keys: list[str]) -> datetime | None:
+        """When the first of `keys` goes stale, or None if none are cached."""
+        with self._lock:
+            times = [self._entries[k][0] for k in keys if k in self._entries]
+        return min((cache_expiry(t) for t in times), default=None)
+
+    def _load(self) -> None:
+        if self.path is None or not self.path.exists():
+            return
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            now = datetime.now(WA_TZ)
+            for key, entry in raw.items():
+                fetched = datetime.fromisoformat(entry["fetched"])
+                if now < cache_expiry(fetched):
+                    stations = [StationPrice(**st) for st in entry["stations"]]
+                    self._entries[key] = (fetched, stations)
+        except (OSError, ValueError, TypeError, KeyError):
+            log.debug("Ignoring unreadable feed cache", exc_info=True)
+
+    def _save(self) -> None:
+        if self.path is None:
+            return
+        with self._lock:
+            payload = {
+                key: {
+                    "fetched": fetched.isoformat(),
+                    "stations": [asdict(st) for st in stations],
+                }
+                for key, (fetched, stations) in self._entries.items()
+            }
+        try:
+            self.path.write_text(json.dumps(payload), encoding="utf-8")
+        except OSError:
+            log.debug("Couldn't save the feed cache", exc_info=True)
+
+
+def feed_keys(
+    selected_fuels: list[tuple[str, str]],
+    day: str,
+    area_params: dict[str, str],
+    suburb: str,
+) -> list[str]:
+    """The cache keys for a search."""
+    return [
+        FeedCache.key(label, product, day, area_params, suburb)
+        for label, product in selected_fuels
+    ]
+
+
+def cached_prices(
+    cache: FeedCache,
+    selected_fuels: list[tuple[str, str]],
+    day: str,
+    area_params: dict[str, str],
+    suburb: str,
+) -> list[StationPrice] | None:
+    """A search's stations if every feed it needs is cached and fresh."""
+    combined: list[StationPrice] = []
+    for key in feed_keys(selected_fuels, day, area_params, suburb):
+        stations = cache.get(key)
+        if stations is None:
+            return None
+        combined.extend(stations)
+    return combined
+
+
 def fetch_prices(
     selected_fuels: list[tuple[str, str]],
     day: str,
     area_params: dict[str, str],
     suburb: str,
+    cache: FeedCache | None = None,
 ) -> list[StationPrice]:
-    """Fetch stations across one or more selected fuel types."""
+    """Fetch stations across one or more fuel types, using `cache` when fresh."""
     combined: list[StationPrice] = []
     for fuel_label, product_code in selected_fuels:
-        combined.extend(
-            fetch_single_fuel(fuel_label, product_code, day, area_params, suburb)
-        )
+        key = FeedCache.key(fuel_label, product_code, day, area_params, suburb)
+        stations = cache.get(key) if cache is not None else None
+        if stations is None:
+            stations = fetch_single_fuel(
+                fuel_label, product_code, day, area_params, suburb
+            )
+            if cache is not None:
+                cache.put(key, stations)
+        combined.extend(stations)
     return combined
 
 
@@ -567,7 +680,14 @@ def build(app: toga.App) -> None:
     known_brands: set[str] = set(DEFAULT_BRANDS) | set(discounts.keys())
     icon_cache: dict[str, toga.Icon] = {}
     raw_stations: list[StationPrice] = []
+    feed_cache = FeedCache(app_storage_dir("feeds") / "feeds.json")
+    load_seq = 0  # only the latest search's results are shown
+    data_expires: datetime | None = None
     current_coords: tuple[float, float] | None = None
+    sorted_coords: tuple[float, float] | None = None  # where the last sort was
+    location_service: Any = None
+    tracking = False
+    asked_permission = False
     showing_settings = False
     filters_expanded = True
     active_screen = True
@@ -583,6 +703,7 @@ def build(app: toga.App) -> None:
     def go_back(widget: toga.Widget) -> None:
         nonlocal active_screen
         active_screen = False
+        stop_location()
         if stack:
             window.title, window.content = stack.pop()
 
@@ -632,15 +753,89 @@ def build(app: toga.App) -> None:
     )
     station_list = toga.DetailedList(style=Pack(flex=1))
 
+    def tick() -> None:
+        """Update the countdowns, and reload once FuelWatch has new prices."""
+        nonlocal data_expires
+        timer_label.text = format_fuelwatch_timers()
+        if data_expires is not None and datetime.now(WA_TZ) >= data_expires:
+            data_expires = None
+            load_prices()
+
     def tick_timers() -> None:
-        """Update the 6am and 2:30pm countdown label every second."""
+        """Tick every second while this screen is showing."""
         while active_screen and window.content is screen:
-            text = format_fuelwatch_timers()
             try:
-                app.loop.call_soon_threadsafe(setattr, timer_label, "text", text)
+                app.loop.call_soon_threadsafe(tick)
             except Exception:  # noqa: BLE001
                 break
             time.sleep(1.0)
+
+    def distance_sort() -> bool:
+        return str(sort_select.value or SORT_MODES[0]) == SORT_MODES[1]
+
+    def on_location(service: Any = None, **kwargs: Any) -> None:
+        """Keep the latest fix, and re-sort once you've moved far enough."""
+        nonlocal current_coords
+        # Newer Toga passes `position`; older releases pass `location`
+        fix = kwargs.get("position") or kwargs.get("location")
+        if fix is None:
+            return
+        current_coords = (float(fix.lat), float(fix.lng))
+        if not distance_sort():
+            return
+        if sorted_coords is None or (
+            haversine_km(*sorted_coords, *current_coords) >= RESORT_KM
+        ):
+            render_sorted_stations()
+
+    async def start_location() -> bool:
+        """Ask for permission if needed, then follow the location."""
+        nonlocal location_service, tracking, asked_permission
+        try:
+            service = app.location
+            if not service.has_permission and not asked_permission:
+                asked_permission = True
+                await service.request_permission()
+                # iOS can answer before the user does, so give them time
+                for _ in range(120):
+                    if service.has_permission:
+                        break
+                    await asyncio.sleep(0.25)
+            if not service.has_permission:
+                return False
+            service.on_change = on_location
+            if not tracking:
+                service.start_tracking()
+                tracking = True
+            location_service = service
+        except Exception:
+            log.debug("Location isn't available", exc_info=True)
+            return False
+        return True
+
+    async def refresh_location() -> None:
+        """Get a fresh fix now, and re-sort by it."""
+        nonlocal sorted_coords
+        if not await start_location():
+            if distance_sort():
+                render_sorted_stations()
+            return
+        try:
+            here = await asyncio.wait_for(location_service.current_location(), 15)
+        except Exception:
+            log.debug("No location fix", exc_info=True)
+            return
+        sorted_coords = None  # force a re-sort
+        on_location(position=here)
+
+    def stop_location() -> None:
+        nonlocal tracking
+        if tracking and location_service is not None:
+            try:
+                location_service.stop_tracking()
+            except Exception:
+                log.debug("Couldn't stop location tracking", exc_info=True)
+        tracking = False
 
     def get_active_fuels() -> list[tuple[str, str]]:
         primary = str(primary_fuel_select.value or fuel_names[0])
@@ -749,6 +944,7 @@ def build(app: toga.App) -> None:
         render_sorted_stations()
 
     def render_sorted_stations() -> None:
+        nonlocal sorted_coords
         if not raw_stations:
             station_list.data = []
             stats_label.text = "Min: —  |  Mean: —  |  Max: —"
@@ -756,7 +952,9 @@ def build(app: toga.App) -> None:
 
         active_fuels = get_active_fuels()
         show_fuel_prefix = len(active_fuels) > 1
-        sort_by_dist = str(sort_select.value or SORT_MODES[0]) == SORT_MODES[1]
+        sort_by_dist = distance_sort()
+        if sort_by_dist:
+            sorted_coords = current_coords
 
         enriched: list[tuple[float, float | None, float, StationPrice]] = []
         for st in raw_stations:
@@ -822,68 +1020,103 @@ def build(app: toga.App) -> None:
             f"{len(rows)} entries sorted by {mode_note} "
             f"({active_count} brand discount{'s' if active_count != 1 else ''} active)"
         )
+        if sort_by_dist and current_coords is None:
+            status_label.text += " (waiting for a location fix; pull to retry)"
+
+    def show_results(items: list[StationPrice], keys: list[str]) -> None:
+        """Show a search's stations, then fetch any logos still missing."""
+        nonlocal raw_stations, data_expires
+        raw_stations = items
+        data_expires = feed_cache.expires(keys)
+        brands = {st.brand.strip() or "Independent" for st in items}
+        known_brands.update(brands)
+        refresh_brand_dropdown()
+        if not items:
+            station_list.data = []
+            stats_label.text = "Min: —  |  Mean: —  |  Max: —"
+            status_label.text = (
+                "No prices returned (tomorrow's prices release at 2:30pm AWST)."
+            )
+        else:
+            render_sorted_stations()
+        missing = sorted(b for b in brands if needs_logo_fetch(b))
+        if missing:
+            threading.Thread(target=fetch_logos, args=(missing,), daemon=True).start()
+
+    def fetch_logos(brands: list[str]) -> None:
+        """Download missing logos, then redraw the list with them."""
+        paths = {b: str(brand_icon_path(b, fetch_remote=True)) for b in brands}
+
+        def apply_logos() -> None:
+            for brand, path_str in paths.items():
+                icon_cache[brand] = toga.Icon(path_str)
+            if raw_stations and not showing_settings:
+                render_sorted_stations()
+
+        app.loop.call_soon_threadsafe(apply_logos)
 
     def load_prices(widget: toga.Widget | None = None) -> None:
+        """Show the search's prices, downloading only feeds that are stale."""
+        nonlocal load_seq
         persist_current_prefs()
         chosen_pairs = get_active_fuels()
         fuel_summary = " + ".join(lbl for lbl, _ in chosen_pairs)
         area_label = str(area_select.value or AREAS[0][0])
         day_label = str(day_select.value or DAYS[0][0])
-        sort_by_dist = str(sort_select.value or SORT_MODES[0]) == SORT_MODES[1]
         area_params = area_map[area_label]
         day_code = day_map[day_label]
         suburb_text = suburb_input.value
+        keys = feed_keys(chosen_pairs, day_code, area_params, suburb_text)
+        load_seq += 1
+        seq = load_seq
+
+        cached = cached_prices(
+            feed_cache, chosen_pairs, day_code, area_params, suburb_text
+        )
+        if cached is not None:
+            show_results(cached, keys)
+            return
 
         status_label.text = f"Loading {fuel_summary}..."
         stats_label.text = "Min: —  |  Mean: —  |  Max: —"
         station_list.data = []
 
         def worker() -> None:
-            nonlocal current_coords
-            coords = current_coords
-            if sort_by_dist and coords is None:
-                coords = get_current_coords()
             try:
-                items = fetch_prices(chosen_pairs, day_code, area_params, suburb_text)
+                items = fetch_prices(
+                    chosen_pairs, day_code, area_params, suburb_text, feed_cache
+                )
             except Exception as exc:  # noqa: BLE001
                 err_msg = f"Failed to load FuelWatch feed: {exc}"
-                app.loop.call_soon_threadsafe(setattr, status_label, "text", err_msg)
+
+                def show_error() -> None:
+                    if seq == load_seq:
+                        status_label.text = err_msg
+
+                app.loop.call_soon_threadsafe(show_error)
                 return
 
-            unique_brands = {st.brand.strip() or "Independent" for st in items}
-            resolved_paths: dict[str, str] = {}
-            for brand in unique_brands:
-                resolved_paths[brand] = str(brand_icon_path(brand, fetch_remote=True))
-
             def apply_results() -> None:
-                nonlocal raw_stations, current_coords
-                current_coords = coords
-                raw_stations = items
-                for brand, path_str in resolved_paths.items():
-                    icon_cache[brand] = toga.Icon(path_str)
-                    known_brands.add(brand)
-                refresh_brand_dropdown()
-                if not items:
-                    station_list.data = []
-                    stats_label.text = "Min: —  |  Mean: —  |  Max: —"
-                    status_label.text = (
-                        "No prices returned (tomorrow's prices release at 2:30pm AWST)."
-                    )
-                else:
-                    render_sorted_stations()
-                    if sort_by_dist and current_coords is None:
-                        status_label.text += " (Location unavailable for distance sort)"
+                if seq == load_seq:  # a newer search has started since
+                    show_results(items, keys)
 
             app.loop.call_soon_threadsafe(apply_results)
 
         threading.Thread(target=worker, daemon=True).start()
 
     def on_sort_changed(widget: toga.Widget) -> None:
-        sort_by_dist = str(sort_select.value or SORT_MODES[0]) == SORT_MODES[1]
-        if sort_by_dist and current_coords is None:
-            load_prices()
+        """Re-sort what's shown; sorting never downloads the feed again."""
+        render_sorted_stations()
+        if distance_sort():
+            asyncio.ensure_future(refresh_location())
         else:
-            render_sorted_stations()
+            stop_location()
+
+    async def on_pull(widget: toga.Widget, **kwargs: Any) -> None:
+        """Pull to refresh: a fresh location fix, and any feeds that are stale."""
+        if distance_sort():
+            await refresh_location()
+        load_prices()
 
     primary_fuel_select.on_change = load_prices
     extra_fuel_select.on_change = load_prices
@@ -891,6 +1124,8 @@ def build(app: toga.App) -> None:
     day_select.on_change = load_prices
     sort_select.on_change = on_sort_changed
     station_list.on_select = on_station_select
+    # Toga awaits an async handler, and stops the spinner when it returns
+    station_list.on_refresh = on_pull  # pyright: ignore[reportAttributeAccessIssue]
     brand_select.on_change = on_brand_changed
     discounts_list.on_select = on_discount_row_select
 
