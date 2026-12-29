@@ -2,9 +2,10 @@
 
 Both end in one preview (:meth:`PasteMixin.preview_item`), given a
 :mod:`togax_jkingok.incoming` item. Paste reads it from the pasteboard. Share
-to MyPyStub receives it from another app (iOS's Share Sheet or Open In): the
-iOS main window hands it to :mod:`togax_jkingok.incoming`, whose handler is
-:meth:`PasteMixin.on_shared`. Either way it goes into the folder of Documents
+to MyPyStub receives it from another app (iOS's Share Sheet or Open In, or
+Android's share sheet or Open with, which can send text too): the iOS main
+window, or Android's activity, hands it to :mod:`togax_jkingok.incoming`, whose
+handler is :meth:`PasteMixin.on_shared`. Either way it goes into the folder of Documents
 the list is showing (the one open, or the one Resume put back at launch),
 or the top of Documents where nothing writable is showing (the categories,
 or a bundled example).
@@ -67,6 +68,10 @@ class PasteMixin(PrototypeBase):
         # Whether the item being previewed was shared from another app, not
         # pasted: its dialogs then say "Shared", not "Pasted"
         self._pending_shared = False
+        # Shared items: whether one is being dealt with, from its preview until
+        # its last dialog closes, and those waiting for their turn
+        self._handling_shared = False
+        self._shared_waiting: list[incoming.Received] = []
         # What pasted text was taken to be (None: unsure), worked out once per paste
         self._pending_kind: text_kinds.TextKind | None = None
         self._kind_known = False
@@ -140,11 +145,31 @@ class PasteMixin(PrototypeBase):
 
     @guarded
     async def receive_shared(self, item: incoming.Received) -> None:
-        """Preview what another app shared, unless something else is open."""
+        """Preview what another app shared, unless something else is open.
+
+        Items shared together, or while another shared one is being previewed,
+        take turns, in the order they came.
+        """
+        if self._handling_shared:
+            self._shared_waiting.append(item)
+            return
         if self.busy_for_shared():
             await self.info(BUSY_MESSAGE.format(name=item_name(item)), SHARED_TITLE)
             return
-        self.preview_item(item, shared=True)
+        self._handling_shared = True
+        try:
+            self.preview_item(item, shared=True)
+        except BaseException:
+            self.next_shared()
+            raise
+
+    def next_shared(self) -> None:
+        """The shared item being dealt with is done with: preview the next, if any."""
+        if not self._handling_shared:
+            return
+        self._handling_shared = False
+        if self._shared_waiting:
+            self.on_shared(self._shared_waiting.pop(0))
 
     def import_title(self, done: bool = False) -> str:
         """The title of the previewed item's dialogs: Paste or Share, or done."""
@@ -274,6 +299,7 @@ class PasteMixin(PrototypeBase):
         """Discard the previewed item without importing it."""
         self._pending_import = None
         self.pop_screen()
+        self.next_shared()
 
     @guarded
     def confirm_import(self, widget: toga.Widget | None = None, **kwargs: Any) -> None:
@@ -282,7 +308,14 @@ class PasteMixin(PrototypeBase):
 
     @guarded
     async def _do_import(self) -> None:
-        """Perform the pending import, then return to the list."""
+        """Perform the pending import, return to the list, then take the next."""
+        try:
+            await self._import_pending()
+        finally:
+            self.next_shared()
+
+    async def _import_pending(self) -> None:
+        """Import the previewed item, and say what was done."""
         pending = self._pending_import
         self._pending_import = None
         self.pop_screen()

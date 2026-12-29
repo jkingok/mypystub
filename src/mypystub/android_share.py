@@ -15,7 +15,7 @@ Android another app can read a file only through a content URI, which
 
 Importing ``java`` happens in the caller, so this module is tested on desktop
 with stand-ins for Chaquopy's classes. Sharing into the app (import) isn't
-handled here; Paste does that.
+handled here; :mod:`togax_jkingok.incoming` does that.
 """
 
 from __future__ import annotations

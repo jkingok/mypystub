@@ -331,6 +331,18 @@ def _registrations() -> Any:
     return Registrations()
 
 
+def _handlers() -> Any:
+    """A snapshot of togax_jkingok's handlers, if it's in use (run_handlers).
+
+    Imported here, as in :func:`_registrations`.
+    """
+    if "togax_jkingok" not in sys.modules:
+        return None
+    from .run_handlers import Handlers
+
+    return Handlers()
+
+
 class RunContext:
     """Process state for one run, applied on :meth:`open` and undone on :meth:`close`.
 
@@ -385,6 +397,8 @@ class RunContext:
             # What the script registers with toga.register_impl lasts for
             # its run only (see impls.Registrations)
             "registrations": _registrations(),
+            # So do its handlers for Back and for what other apps share
+            "handlers": _handlers(),
             # A script may configure logging (basicConfig and the like): its
             # handlers write to its output, and mustn't outlive it
             "logging": (
@@ -452,6 +466,8 @@ class RunContext:
         sys.path[:] = saved["path"]
         if saved["registrations"] is not None:
             saved["registrations"].restore()
+        if saved["handlers"] is not None:
+            saved["handlers"].restore()
         handlers, level, last_resort, disabled = saved["logging"]
         logging.root.handlers[:] = handlers
         logging.root.setLevel(level)

@@ -127,7 +127,7 @@ def test_sharing_while_a_screen_is_open_says_to_finish_it(
 ) -> None:
     source = tmp_path_factory.mktemp("shared") / "two.py"
     source.write_text("2")
-    run(app, proto.receive_shared(clipboard.File(source)))
+    proto.preview_item(clipboard.File(source))  # a paste's preview
     run(app, proto.receive_shared(clipboard.File(source)))
     assert answers["info"] == [
         ("Shared to MyPyStub", ui_paste.BUSY_MESSAGE.format(name="two.py")),

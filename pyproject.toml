@@ -410,6 +410,27 @@ requires = [
 
 base_theme = "Theme.Material3.DayNight"
 
+# Share to MyPyStub: the share sheet offers the app any file (or several) and
+# text, and "Open with" offers it documents, though not contacts, photos or
+# videos. Each is previewed as a Paste into Documents (ui_paste).
+# singleTask gives a share to the app that's already open; without it Android
+# may start a second copy of the activity inside the sharing app.
+android_manifest_activity_attrs_extra_content = 'android:launchMode="singleTask"'
+android_manifest_activity_extra_content = """
+<intent-filter>
+    <action android:name="android.intent.action.SEND" />
+    <action android:name="android.intent.action.SEND_MULTIPLE" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="*/*" />
+</intent-filter>
+<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:scheme="content" android:mimeType="text/*" />
+    <data android:scheme="content" android:mimeType="application/*" />
+</intent-filter>
+"""
+
 # Inject the provider into AndroidManifest.xml
 android_manifest_application_extra_content = """
 <provider

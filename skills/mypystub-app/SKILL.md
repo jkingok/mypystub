@@ -98,7 +98,7 @@ it fits, before writing native code or a widget of your own:
 | `relayout`, `relayout_on_resize`, `refresh_on_new_width` | Laying content out again when Toga doesn't, as after rotation |
 | `detailed_list` | `tint_icon` (row icons in the text's colour), `clear_selection` |
 | `use_detailed_list`, `use_sized_tabs` (`tabs`), `use_scene_window` | Backend fixes. MyPyStub has already applied them; only an app of its own calls the first two, before its first such widget. Importing the package does the third |
-| `incoming` | Files other apps send an app of its own. Leave it alone inside MyPyStub: its one handler is the launcher's |
+| `incoming` | Files (and text, on Android) other apps send the app. An app of its own must also declare what it opens (see the package's README). Inside MyPyStub, a handler a script sets gets what's shared until its run ends |
 
 Everything but `back`, `clipboard`, `share`, `detailed_list`, `tabs` and
 `incoming` (modules) is imported by name: `from togax_jkingok import SafeColumn`.

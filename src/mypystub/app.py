@@ -19,7 +19,7 @@ from typing import Any, cast
 import toga
 from togax_jkingok import back, incoming
 
-from . import datafolder, hooks, inbox, logfile, skills_folder, ui
+from . import datafolder, hooks, inbox, logfile, run_handlers, skills_folder, ui
 
 log = logging.getLogger(__name__)
 
@@ -285,7 +285,9 @@ def bootstrap_application() -> Any:
     """
 
     export_ssl_cert_bundle()
-    back.prepare()  # Android: before the app, so Toga makes its App ours
+    # Android: before the app, so Toga makes its App ours
+    back.prepare()
+    incoming.prepare()
     return MyApp()
 
 
@@ -327,6 +329,9 @@ def main() -> toga.App | None:
         # Startup has run once: a window made now would build menus through a
         # window method Android doesn't have. Startup sets the hook again.
         a.commands.on_change = None
+        # A share may be what started this Activity: keep it for the new UI,
+        # which listens once it's built, not the old one
+        run_handlers.launcher_rebuilt()
         a._impl.create()  # pyright: ignore[reportAttributeAccessIssue]
     elif a.loop:
         a.loop.call_soon(cast(Callable[[], None], lambda a=a: MyApp.startup_into(a)))
