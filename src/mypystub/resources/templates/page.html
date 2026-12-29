@@ -55,6 +55,18 @@
       white-space: nowrap;
     }
 
+    /* Markdown tables: a wide one scrolls sideways in its box, not the page.
+       Columns stay at least as wide as their longest word. */
+    .table-scroll {
+      overflow-x: auto;
+      word-break: normal;
+      overflow-wrap: normal;
+    }
+
+    .table-scroll th {
+      white-space: normal;
+    }
+
     code {
       font-family: ui-monospace, Menlo, monospace;
       font-size: 0.9em;

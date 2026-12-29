@@ -16,6 +16,8 @@ from xml.etree.ElementTree import Element
 from markdown import Markdown
 from markdown import markdown as md
 from markdown.extensions import Extension
+from markdown.extensions.tables import TableExtension
+from markdown.preprocessors import Preprocessor
 from markdown.treeprocessors import Treeprocessor
 
 TEMPLATES = Path(__file__).parent / "resources" / "templates"
@@ -31,14 +33,71 @@ DARK_STYLE = "github-dark"
 SAFE_SCHEMES = frozenset({"", "http", "https", "mailto"})
 
 
+def _is_table_start(header: str, delimiter: str) -> bool:
+    """Whether two lines are a table's header and its ``|:---|---:|`` row.
+
+    Four or more spaces before the header make it an indented code block.
+    """
+    return (
+        "|" in header
+        and not header.startswith("    ")
+        and "|" in delimiter
+        and "-" in delimiter
+        and set(delimiter) <= set("|:- ")
+    )
+
+
+class _TablesAfterText(Preprocessor):
+    """Let a table start right under a line of text, as GitHub does.
+
+    Python-Markdown wants a blank line before a table, so this adds it. It runs
+    after fenced code has been set aside, so code blocks aren't touched.
+    """
+
+    def run(self, lines: list[str]) -> list[str]:
+        """Add a blank line before each table header that follows text."""
+        result: list[str] = []
+        for index, line in enumerate(lines):
+            following = lines[index + 1] if index + 1 < len(lines) else ""
+            if result and result[-1].strip() and _is_table_start(line, following):
+                result.append("")
+            result.append(line)
+        return result
+
+
+class _ScrollingTables(Treeprocessor):
+    """Put each table in a ``div.table-scroll``, so wide ones scroll by themselves."""
+
+    def run(self, root: Element) -> None:
+        """Wrap every table in place."""
+        for parent in list(root.iter()):
+            for index, child in enumerate(list(parent)):
+                if child.tag == "table":
+                    box = Element("div", {"class": "table-scroll"})
+                    box.tail, child.tail = child.tail, None
+                    box.append(child)
+                    parent[index] = box
+
+
+class _Tables(TableExtension):
+    """Python-Markdown's tables, closer to GitHub's and made to fit a phone."""
+
+    def extendMarkdown(self, md: Markdown) -> None:
+        """Add the table parser and the two adjustments above."""
+        super().extendMarkdown(md)
+        # Below fenced_code's 25, so it sees placeholders instead of code
+        md.preprocessors.register(_TablesAfterText(md), "tables_after_text", 10)
+        md.treeprocessors.register(_ScrollingTables(md), "scrolling_tables", 5)
+
+
 def _markdown_options() -> dict[str, Any]:
-    """Extensions for fenced code, highlighted with Pygments when it's there."""
+    """Extensions for tables and fenced code, highlighted if Pygments is there."""
     try:
         import pygments  # noqa: F401
     except ImportError:
-        return {"extensions": ["fenced_code"]}
+        return {"extensions": ["fenced_code", _Tables()]}
     return {
-        "extensions": ["fenced_code", "codehilite"],
+        "extensions": ["fenced_code", "codehilite", _Tables()],
         "extension_configs": {
             "codehilite": {"guess_lang": False, "css_class": "codehilite"}
         },
