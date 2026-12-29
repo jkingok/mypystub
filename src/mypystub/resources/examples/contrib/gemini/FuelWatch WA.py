@@ -35,11 +35,10 @@ import webbrowser
 import xml.etree.ElementTree as ET
 import zlib
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from datetime import time as dt_time
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import toga
 from toga.style import Pack
@@ -48,7 +47,10 @@ log = logging.getLogger(__name__)
 
 FEED_URL = "https://www.fuelwatch.wa.gov.au/fuelwatch/fuelWatchRSS"
 USER_AGENT = "FuelWatchMyPyStub/1.0 (https://www.fuelwatch.wa.gov.au)"
-WA_TZ = ZoneInfo("Australia/Perth")
+# Perth has had no daylight saving since 2009, so a fixed UTC+8 is exact. It
+# also needs no time zone database: zoneinfo has none on Android or Windows
+# unless the tzdata package is installed.
+WA_TZ = timezone(timedelta(hours=8), "AWST")
 # FuelWatch publishes tomorrow's prices at 2:30pm and they take effect at 6am
 REFRESH_TIMES = (dt_time(6, 0), dt_time(14, 30))
 # Don't ask the logo services again for a brand they had no logo for this soon
