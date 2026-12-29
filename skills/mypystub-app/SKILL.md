@@ -124,7 +124,7 @@ Everything but `back`, `clipboard`, `share`, `detailed_list`, `tabs` and
   `toga.App`, or Android's Back won't reach your handlers. Never call it when
   `toga.App.app` already exists.
 - **An older project** may lack the requirement, or have an earlier tag. Add
-  `"togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.2.0"` to the
+  `"togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.3.0"` to the
   app's `requires` in `pyproject.toml` (it isn't on PyPI). Inside MyPyStub its
   bundled copy is used, whatever the tag.
 

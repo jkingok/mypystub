@@ -21,7 +21,7 @@ from typing import Any
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
-from . import skills_folder, versions, webapps
+from . import inbox, skills_folder, versions, webapps
 from .piplike import parse_aliases
 from .titles import clean_title, distinguishing_parts
 
@@ -347,6 +347,11 @@ def scan_zipapp(item: Path) -> dict[str, Any]:
     return row
 
 
+def is_hidden_folder(folder: Path) -> bool:
+    """Whether `folder` is one the app or iOS keeps, not the user's to browse."""
+    return skills_folder.is_hidden(folder) or inbox.is_hidden(folder)
+
+
 def folder_counts(folder: Path) -> dict[str, int] | None:
     """Count what the list would show inside `folder`, without parsing files.
 
@@ -364,7 +369,7 @@ def folder_counts(folder: Path) -> dict[str, int] | None:
     for child in children:
         if child.name.startswith(".") or child.name == versions.BACKUPS:
             continue
-        if child.is_dir() and skills_folder.is_hidden(child):
+        if child.is_dir() and is_hidden_folder(child):
             continue
         if child.is_dir():
             if (child / "pyproject.toml").exists():
@@ -447,8 +452,8 @@ def scan_all_prototypes(
         # backups of pasted things, which Setup lists (#182)
         if item.name.startswith(".") or item.name == versions.BACKUPS:
             continue
-        # The app's own folders, such as Skills (#383)
-        if item.is_dir() and skills_folder.is_hidden(item):
+        # The app's own folders: Skills (#383), and iOS's Inbox
+        if item.is_dir() and is_hidden_folder(item):
             continue
 
         try:

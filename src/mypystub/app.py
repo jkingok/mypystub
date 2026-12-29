@@ -19,7 +19,7 @@ from typing import Any, cast
 import toga
 from togax_jkingok import back, incoming
 
-from . import datafolder, hooks, logfile, skills_folder, ui
+from . import datafolder, hooks, inbox, logfile, skills_folder, ui
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +57,7 @@ class MyApp(toga.App):
             data, data.parent if sys.platform == "android" else None
         )
         self.user_documents_dir = self._documents_override or data
+        inbox.hide_in(data, sys.platform)
         try:
             skills_folder.refresh(data, sys.platform)  # #383
         except OSError as error:

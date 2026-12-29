@@ -14,7 +14,7 @@ from typing import Any
 
 import toga
 
-from . import workdirs
+from . import inbox, workdirs
 from .errors import guarded
 from .ui_base import PrototypeBase
 
@@ -64,7 +64,9 @@ class WorkdirPickerMixin(PrototypeBase):
             data += [
                 {"title": f"{child.name} ›", "subtitle": "Folder"}
                 for child in sorted((documents / folder).iterdir())
-                if child.is_dir() and not child.name.startswith((".", "backups"))
+                if child.is_dir()
+                and not child.name.startswith((".", "backups"))
+                and not inbox.is_hidden(child)
             ]
             rows.data = data
             where.text = workdirs.describe(workdirs.documents(folder.as_posix()))
