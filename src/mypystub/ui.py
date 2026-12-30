@@ -14,7 +14,6 @@ from toga.style import Pack
 from togax_jkingok import (
     LabelledSelection,
     SafeColumn,
-    clipboard,
     refresh_on_new_width,
     relayout,
     relayout_on_resize,
@@ -36,6 +35,9 @@ from .run_settings import quick_start_name
 from .ui_actions import ActionsMixin
 from .ui_back import BackMixin
 from .ui_helpers import (
+    COPY_SYMBOL,
+    SHARE_SYMBOL,
+    SYMBOL_SIZE,
     create_source_zip,
     narrow_buttons,
     open_share_sheet,
@@ -50,11 +52,10 @@ log = logging.getLogger(__name__)
 # The Logs tab's buttons: monochrome symbols, like the Setup toolbars, so the
 # row looks quiet (Help says what each does). Reload, jump to the newest line,
 # copy the log, share it, and clear it
-LOG_RELOAD, LOG_BOTTOM, LOG_COPY, LOG_SHARE, LOG_CLEAR = "↻", "⤓", "⧉", "⇪", "⌫"
+LOG_RELOAD, LOG_BOTTOM, LOG_CLEAR = "↻", "⤓", "⌫"
+LOG_COPY, LOG_SHARE = COPY_SYMBOL, SHARE_SYMBOL
 # What a shared copy of the log is called: a .txt opens anywhere
 LOG_SHARE_NAME = "MyPyStub log {stamp}.txt"
-# Symbols are small at the default size (as run_with.SYMBOL_SIZE)
-SYMBOL_SIZE = 22
 
 # The choices of the Help tab
 HELP_PAGES = ("Help", "What's New", "About")
@@ -114,21 +115,7 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
             return
         redirector.flush()
         text = redirector.path.read_text(encoding="utf-8", errors="replace")
-        if not text:
-            await self.info("The log is empty.", "Copy Log")
-            return
-        try:
-            copied = clipboard.write_text(text)
-        except Exception as error:  # noqa: BLE001  (Android: too big for it)
-            log.warning(f"The log ({len(text)} characters) wasn't copied: {error}")
-            copied = False
-        if copied:
-            await self.info("The log is on the clipboard.", "Copy Log")
-        else:
-            await self.error(
-                f"Couldn't copy the log. Use {LOG_SHARE} to share it as a file.",
-                "Copy Log",
-            )
+        await self.copy_text(text, "log", "Copy Log")
 
     @guarded
     async def handle_log_share(self, widget: toga.Widget, **kwargs: Any) -> None:

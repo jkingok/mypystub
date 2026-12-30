@@ -75,6 +75,7 @@ def test_keep_waiting_leaves_it_running(
     tap(proto, "other", monkeypatch, app)
     assert proto.running
     assert "other ran" not in proto.print_text.value
+    proto.abandon_run()  # or its input() hook stays for the tests after this
 
 
 def test_abandoning_restores_the_process_and_says_stopped(

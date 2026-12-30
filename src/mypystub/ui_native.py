@@ -21,6 +21,7 @@ from . import native
 from .errors import guarded
 from .run_settings import EnvValue
 from .run_status import DEPENDENCY_FAILED, STOPPED, exit_status
+from .ui_output import OutputMixin
 from .ui_rowsettings import RowSettingsMixin
 
 log = logging.getLogger(__name__)
@@ -30,16 +31,17 @@ CHUNK = 4096  # read output in pieces, not lines: input() prompts have no newlin
 STOP_GRACE = 3.0  # seconds between asking a stopped process to end and killing it
 
 
-class NativeMixin(RowSettingsMixin):
+class NativeMixin(OutputMixin, RowSettingsMixin):
     """Running prototypes with the real Python tools on a desktop."""
 
     def __init__(self, host_app: toga.App, on_done: Callable[[Any], None]) -> None:
         super().__init__(host_app, on_done)
         self.native_process: asyncio.subprocess.Process | None = None
         self.native_stopped = False
-        # Shown beside the Script tab's activity while a subprocess runs
+        # Beside the Script tab's activity only while a subprocess runs, so it
+        # takes no room from how the run ended and the buttons shown then
         self.stop_button = toga.Button(
-            "Stop", on_press=self.handle_stop, visibility="hidden"
+            "Stop", on_press=self.handle_stop, display="none"
         )
         # At the end of the activity row, which input()'s question swaps out
         self.script_activity.add(self.stop_button)
@@ -121,7 +123,7 @@ class NativeMixin(RowSettingsMixin):
             stderr=asyncio.subprocess.PIPE,
         )
         self.native_process = process
-        self.stop_button.style.visibility = "visible"
+        self.stop_button.style.display = "pack"
         if interactive:
             self.offer_stdin(process)
         try:
@@ -132,7 +134,7 @@ class NativeMixin(RowSettingsMixin):
             return await process.wait()
         finally:
             self.native_process = None
-            self.stop_button.style.visibility = "hidden"
+            self.stop_button.style.display = "none"
             if interactive:
                 self.withdraw_stdin()
             self.script_runner.end_run()

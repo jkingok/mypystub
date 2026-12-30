@@ -67,6 +67,10 @@ def open_share_sheet(w: toga.Widget, file_path: Path) -> bool:
     return share.share_file(file_path, window, android_uri=android_uri)
 
 
+# The same symbols wherever something is copied or shared (Logs, Script)
+COPY_SYMBOL, SHARE_SYMBOL = "⧉", "⇪"
+# Symbols are small at the default size (as run_with.SYMBOL_SIZE)
+SYMBOL_SIZE = 22
 # Space each side of a symbol, in place of Android's 24 (in dp)
 SYMBOL_PADDING = 8
 

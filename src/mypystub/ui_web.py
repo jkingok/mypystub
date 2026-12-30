@@ -21,7 +21,7 @@ import toga
 
 from . import web_console, webapps
 from .errors import guarded
-from .ui_base import PrototypeBase
+from .ui_output import OutputMixin
 
 log = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ POLL = 0.5
 PAGE_ROOT = "https://mypystub.invalid/"
 
 
-class WebMixin(PrototypeBase):
+class WebMixin(OutputMixin):
     """Opens web app rows over the launcher."""
 
     def open_web_app(self, row: Any) -> None:
@@ -100,7 +100,7 @@ class WebMixin(PrototypeBase):
 class _Console:
     """Copies a web view's console to the Script tab while it is showing."""
 
-    def __init__(self, owner: PrototypeBase, view: toga.WebView, inline: bool) -> None:
+    def __init__(self, owner: OutputMixin, view: toga.WebView, inline: bool) -> None:
         self.owner = owner
         self.view = view
         self.inline = inline  # the shim is in the page itself
@@ -109,9 +109,11 @@ class _Console:
         self.console: Any = None  # the Experimental Console, if it's showing
         self._task: asyncio.Task[None] | None = None
         self._stopped = False
+        self.title = ""
 
     def start(self, title: str) -> None:
         """Start reading, and give the Script tab to this app unless a run has it."""
+        self.title = title
         # A run started from the launcher has the tab (see RunMixin.running)
         self.to_tab = not getattr(self.owner, "running", False)
         if self.to_tab:
@@ -131,6 +133,8 @@ class _Console:
         self._stopped = True
         if self._task is not None:
             self._task.cancel()
+        if self.to_tab:
+            self.owner.offer_output(self.title)
 
     async def _poll(self, title: str) -> None:
         while not self._stopped:

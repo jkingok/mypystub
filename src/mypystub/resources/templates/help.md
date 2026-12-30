@@ -49,6 +49,8 @@ When a script asks a question with `input()`, it asks at the bottom of the Scrip
 
 Everything the script writes to standard output (`print()`, `sys.stdout`) appears here. What it writes to standard error (`print(..., file=sys.stderr)`, warnings, tracebacks it prints) appears in a separate orange **Errors and warnings** pane, which only shows up once something is written to it. Uncaught errors in the script's threads and callbacks are shown there too. *Hide* tucks it away until the next write. The two panes sit side by side when the Script tab is wider than it is tall, and one above the other otherwise; the keyboard doesn't change this. Colour codes are removed from the text shown here. The Logs tab still gets everything, exactly as written.
 
+When a script has finished and left something here, two buttons appear beside how it ended: **⧉** copies everything in the tab to the clipboard, and **⇪** shares it as a text file, errors and warnings included. They work the same with the **Experimental Console**, and go when the next script starts.
+
 ## Logs
 
 This is the Python log messages especially from the startup. You can see a lot of errors from in here, though you may need to click Reload first. The Logs tab reloads and goes to the newest line each time you open it; **↻** reloads it again later, and **⤓** jumps to the newest line from wherever you've scrolled to. **⧉** copies the whole log to the clipboard, ready to paste into a message or an AI chat. **⇪** shares a copy of the log as a text file, to send with a bug report: the share sheet on a phone or tablet, the share menu on a Mac, and the log's folder on other computers.

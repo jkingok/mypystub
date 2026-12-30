@@ -132,10 +132,10 @@ def test_stop_ends_a_running_script(
         monkeypatch,
     )
     wait_for(app, lambda: "started" in native_proto.print_text.value)
-    assert native_proto.stop_button.style.visibility == "visible"
+    assert native_proto.stop_button.style.display == "pack"
     run(app, native_proto.handle_stop())
     wait_for(app, lambda: native_proto.ended_run == native_proto.run_id > 0)
-    assert native_proto.stop_button.style.visibility == "hidden"
+    assert native_proto.stop_button.style.display == "none"
     assert native_proto.script_activity.text.text == STOPPED
     assert native_proto.dialogs == []  # type: ignore[attr-defined]
 

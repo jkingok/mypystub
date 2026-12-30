@@ -14,6 +14,7 @@ Kept free of Toga imports so it can be unit tested on desktop.
 
 from __future__ import annotations
 
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -93,3 +94,22 @@ def log_copy(log_path: Path, cache: Path, name: str) -> Path:
     copy = folder / name.format(stamp=time.strftime("%Y-%m-%d %H.%M.%S"))
     shutil.copyfile(log_path, copy)
     return copy
+
+
+def output_file(text: str, cache: Path, title: str) -> Path:
+    """Write a run's output to a text file in the cache's share folder.
+
+    It's named for the script (`title`, less what a file name can't hold) and
+    the time. Earlier ones are removed.
+    """
+    import time
+
+    folder = cache / SHARE_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*output 2*.txt"):
+        old.unlink(missing_ok=True)
+    name = re.sub(r'[\s\x00-\x1f/\\:*?"<>|]+', " ", title).strip(" .")[:60].strip()
+    stamp = time.strftime("%Y-%m-%d %H.%M.%S")
+    path = folder / f"{name} output {stamp}.txt".strip()
+    path.write_text(text, encoding="utf-8")
+    return path

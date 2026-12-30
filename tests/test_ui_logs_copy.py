@@ -11,7 +11,7 @@ os.environ["TOGA_BACKEND"] = "toga_dummy"
 
 import toga
 
-from mypystub import logfile, ui
+from mypystub import logfile, ui, ui_output
 from tests.support_ui import run
 
 
@@ -45,7 +45,9 @@ def test_it_copies_the_log_as_it_is_now(
 ) -> None:
     """Including what was logged since the tab was loaded, even a part line."""
     copied: list[str] = []
-    monkeypatch.setattr(ui.clipboard, "write_text", lambda t: copied.append(t) or True)
+    monkeypatch.setattr(
+        ui_output.clipboard, "write_text", lambda t: copied.append(t) or True
+    )
     log.write("first é\n")
     proto.reload_logs(proto.tabs)
     log.write("added since")
@@ -62,7 +64,9 @@ def test_an_empty_log_leaves_the_clipboard_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     copied: list[str] = []
-    monkeypatch.setattr(ui.clipboard, "write_text", lambda t: copied.append(t) or True)
+    monkeypatch.setattr(
+        ui_output.clipboard, "write_text", lambda t: copied.append(t) or True
+    )
     run(app, proto.handle_log_copy(proto.tabs))
     assert copied == [] and said == ["The log is empty."]
 
@@ -83,7 +87,7 @@ def test_a_log_that_cant_be_copied_points_to_share(
             raise RuntimeError("TransactionTooLargeException")
         return False
 
-    monkeypatch.setattr(ui.clipboard, "write_text", write_text)
+    monkeypatch.setattr(ui_output.clipboard, "write_text", write_text)
     log.write("line\n")
     run(app, proto.handle_log_copy(proto.tabs))
     assert len(said) == 1 and ui.LOG_SHARE in said[0]

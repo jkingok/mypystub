@@ -64,6 +64,7 @@ class RunMixin(NativeMixin, WebMixin):
             self._takeover_watch = None
         self.script_activity.style.display = "pack"
         self.script_activity.update(status, on=False)
+        self.offer_output(self.run_title or "")
         action = runner.end_action(printed=self.script_runner.printed, error=False)
         if action != "stay" and self.tabs.window is not None:
             self.tabs.current_tab = "List"
