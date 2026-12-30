@@ -430,7 +430,7 @@ requires-dist = [
     { name = "python-magic-pure", git = "https://github.com/jkapelner/python-magic-pure?rev=5a40cd3" },
     { name = "resolvelib" },
     { name = "toga-console", git = "https://github.com/jkingok/beeware-toga-console?rev=testing%2Fbreak-pin" },
-    { name = "togax-jkingok", git = "https://github.com/jkingok/togax-jkingok?rev=v0.3.0" },
+    { name = "togax-jkingok", git = "https://github.com/jkingok/togax-jkingok?rev=v0.3.1" },
     { name = "tomlkit" },
     { name = "unearth" },
 ]
@@ -807,8 +807,8 @@ dependencies = [
 
 [[package]]
 name = "togax-jkingok"
-version = "0.3.0"
-source = { git = "https://github.com/jkingok/togax-jkingok?rev=v0.3.0#b139060e86c290cc87d31551bd957caee5dba8af" }
+version = "0.3.1"
+source = { git = "https://github.com/jkingok/togax-jkingok?rev=v0.3.1#1076b4cd811962824dcb34c19ff5919a58acaa56" }
 dependencies = [
     { name = "toga-core" },
 ]

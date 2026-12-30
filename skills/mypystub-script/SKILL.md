@@ -308,7 +308,7 @@ Everything but `back`, `clipboard`, `share`, `detailed_list`, `tabs` and
   (`SafeColumn = toga.Column` in the `except ImportError:`), **or** import it
   plainly and add it to `dependencies`, so `uv run` can install it. It isn't
   on PyPI, so give its URL; MyPyStub uses its own copy whatever the tag:
-  `"togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.3.0"`.
+  `"togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.3.1"`.
 
 ## Limits (iOS and Android)
 
