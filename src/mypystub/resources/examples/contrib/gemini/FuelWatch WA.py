@@ -2,6 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #     "toga",
+#     "togax-jkingok @ git+https://github.com/jkingok/togax-jkingok@v0.3.1",
 # ]
 # ///
 """FuelWatch WA: compare true fuel prices after brand voucher discounts.
@@ -15,6 +16,10 @@ Feeds are cached until FuelWatch next publishes (6am and 2:30pm WA time), so
 changing the sort or going back to a filter used earlier doesn't download
 again. Distance sorting follows your location while it is selected; pull the
 list down to refresh the location fix.
+
+Back is the platform's own (the iOS ‹ in the bar, Android's Back) when
+togax_jkingok is installed, as it is in MyPyStub; on a computer the screen has
+a Back button.
 """
 
 from __future__ import annotations
@@ -42,6 +47,13 @@ from typing import Any
 
 import toga
 from toga.style import Pack
+from togax_jkingok import Collapsible
+
+back: Any = None  # Back where the platform puts it, if togax_jkingok is there
+try:
+    from togax_jkingok import back
+except ImportError:  # not installed: a Back button on the screen instead
+    pass
 
 log = logging.getLogger(__name__)
 
@@ -691,8 +703,9 @@ def build(app: toga.App) -> None:
     tracking = False
     asked_permission = False
     showing_settings = False
-    filters_expanded = True
     active_screen = True
+    platform_back = back is not None and back.system_back()
+    remove_handler: Any = None
 
     def get_brand_icon(brand: str, allow_network: bool = False) -> toga.Icon:
         key = brand.strip() or "Independent"
@@ -702,12 +715,26 @@ def build(app: toga.App) -> None:
             icon_cache[key] = icon
         return icon
 
-    def go_back(widget: toga.Widget) -> None:
+    def can_go_back() -> bool:
+        """Back closes Brand Discounts, then leaves for MyPyStub's list."""
+        return window.content is screen and (showing_settings or bool(stack))
+
+    def go_back(widget: Any = None) -> bool:
         nonlocal active_screen
+        if not can_go_back():
+            return False
+        if showing_settings:
+            toggle_view()
+            return True
         active_screen = False
         stop_location()
         if stack:
             window.title, window.content = stack.pop()
+        if remove_handler is not None:
+            remove_handler()  # Back is MyPyStub's again
+        if back is not None:
+            back.update()
+        return True
 
     fuel_code_map = dict(FUEL_TYPES)
     fuel_names = [label for label, _ in FUEL_TYPES]
@@ -1131,8 +1158,10 @@ def build(app: toga.App) -> None:
     brand_select.on_change = on_brand_changed
     discounts_list.on_select = on_discount_row_select
 
-    search_fields_box = toga.Column(
-        style=Pack(gap=6, margin_bottom=2),
+    search_fields_box = Collapsible(
+        "Filters",
+        open=True,
+        style=Pack(margin_bottom=2),
         children=[
             toga.Row(
                 style=Pack(gap=6, align_items="center"),
@@ -1169,16 +1198,6 @@ def build(app: toga.App) -> None:
             ),
         ],
     )
-
-    filters_btn = toga.Button("Hide Filters")
-
-    def toggle_filters(widget: toga.Widget) -> None:
-        nonlocal filters_expanded
-        filters_expanded = not filters_expanded
-        search_fields_box.style.display = "pack" if filters_expanded else "none"
-        filters_btn.text = "Hide Filters" if filters_expanded else "Show Filters"
-
-    filters_btn.on_press = toggle_filters
 
     prices_view = toga.Column(
         style=Pack(flex=1, gap=6),
@@ -1223,36 +1242,30 @@ def build(app: toga.App) -> None:
 
     toggle_btn = toga.Button("Brand Discounts")
 
-    def toggle_view(widget: toga.Widget) -> None:
+    def toggle_view(widget: toga.Widget | None = None) -> None:
         nonlocal showing_settings
         showing_settings = not showing_settings
         body_container.clear()
         if showing_settings:
-            filters_btn.visibility = "hidden"
             refresh_brand_dropdown()
             on_brand_changed(brand_select)
             refresh_discounts_list()
             body_container.add(settings_view)
             toggle_btn.text = "‹ Prices"
         else:
-            filters_btn.visibility = "visible"
             body_container.add(prices_view)
             toggle_btn.text = "Brand Discounts"
+        if back is not None:
+            back.update()  # Back now closes Brand Discounts, or leaves
 
     toggle_btn.on_press = toggle_view
 
+    header_items: list[toga.Widget] = [toga.Box(style=Pack(flex=1)), toggle_btn]
+    if stack is not None and not platform_back:
+        header_items.insert(0, toga.Button("‹ Back", on_press=go_back))
     header = toga.Row(
         style=Pack(gap=6, align_items="center", margin_bottom=4),
-        children=[
-            toga.Button(
-                "‹ Back",
-                on_press=go_back,
-                visibility="visible" if stack is not None else "hidden",
-            ),
-            toga.Box(style=Pack(flex=1)),
-            filters_btn,
-            toggle_btn,
-        ],
+        children=header_items,
     )
 
     screen = toga.Column(
@@ -1264,6 +1277,10 @@ def build(app: toga.App) -> None:
         stack.append((window.title, window.content))
     window.title = "FuelWatch WA"
     window.content = screen
+    if back is not None and platform_back:
+        # Asked before MyPyStub's own handler while this screen shows
+        remove_handler = back.add_handler(app, can_go_back, go_back)
+        back.update()
 
     threading.Thread(target=tick_timers, daemon=True).start()
     load_prices()
@@ -1283,6 +1300,8 @@ def main() -> None:
     if app is not None:
         app.loop.call_soon_threadsafe(build, app)
     else:
+        if back is not None and sys.platform == "android":
+            back.prepare()  # Android's Back needs it before the app is made
         Standalone("FuelWatch WA", "au.gov.wa.fuelwatch.viewer").main_loop()
 
 
