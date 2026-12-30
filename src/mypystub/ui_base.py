@@ -9,6 +9,7 @@ import sys
 from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import toga
@@ -47,8 +48,36 @@ CATEGORY_ICONS = {
     "Documents": "documents.png",
 }
 
-# Platforms whose DetailedList takes a toga.Image as a row icon (see list_icon)
+# Platforms whose DetailedList draws an Image's picture as a row icon (see list_icon)
 IMAGE_ICON_PLATFORMS = ("ios", "android", "darwin")
+
+
+class ImageIcon(toga.Icon):
+    """A ``toga.Image``'s picture as a ``toga.Icon``, for DetailedList rows.
+
+    Toga's iOS, Android and macOS lists draw ``icon._impl.native``, which is
+    the same kind of picture (UIImage, Bitmap, NSImage) for an Image and an
+    Icon, but they show a row's icon only if it is an Icon. This is one, made
+    from an Image already loaded (and perhaps tinted) rather than from a file
+    Toga looks up by name, so it takes any format an Image does.
+    """
+
+    def __init__(self, image: toga.Image) -> None:
+        # Not Icon.__init__: there is no file for Toga to find by name
+        self.image = image
+        self.path = Path()
+        self.system = False
+        self._impl = SimpleNamespace(
+            interface=self, native=image._impl.native, path=None
+        )
+
+    def __eq__(self, other: object) -> bool:
+        # Icon compares file paths, and this has none: equal only to itself
+        return other is self
+
+    def __hash__(self) -> int:  # pyright: ignore[reportIncompatibleVariableOverride]
+        return id(self)
+
 
 KIND_ICONS = {
     "folder": "folder.png",
@@ -450,7 +479,7 @@ class PrototypeBase:
         self.subfolder = Path()
         self.package_dir = None
 
-    def bundled_icon(self, filename: str) -> toga.Icon | toga.Image | None:
+    def bundled_icon(self, filename: str) -> toga.Icon | None:
         """Load an icon from resources/icons, or None until the file is added."""
         path = self.icon_path / filename
         if not path.exists():
@@ -458,23 +487,25 @@ class PrototypeBase:
         return self.list_icon(path, tint=True)
 
     @staticmethod
-    def list_icon(path: Path, tint: bool = False) -> toga.Icon | toga.Image:
-        """An image for a DetailedList row, in the form this platform accepts.
+    def list_icon(path: Path, tint: bool = False) -> toga.Icon:
+        """A ``toga.Icon`` for a DetailedList row, from the file at `path`.
 
-        Toga documents a row's icon as a ``toga.Icon``. The iOS, Android and
-        macOS (Cocoa) backends also take a ``toga.Image``, which is what lets the
-        launcher tint its line-art icons (``togax_jkingok.detailed_list.tint_icon``). The Windows backend
-        doesn't: it needs the icon's ``path``, and a Toga Image has none. So
-        everywhere else the file is loaded as an Icon. `tint` colours the
-        launcher's black line-art icons like the row's text, on iOS, macOS and
-        Android.
+        Toga's DetailedList shows a row's icon only if it is a ``toga.Icon``
+        (``DetailedList._icon``, since Toga #4963); anything else is left out.
+        On iOS, Android and macOS the file is loaded as a ``toga.Image`` and
+        handed over as an Icon (:class:`ImageIcon`): an Image takes any
+        picture format, and lets the launcher tint its line-art icons
+        (``togax_jkingok.detailed_list.tint_icon``). Elsewhere it is loaded as
+        an Icon, since Windows needs the icon's own ``path``. `tint` colours
+        the launcher's black line-art icons like the row's text, on iOS, macOS
+        and Android.
         """
         if sys.platform not in IMAGE_ICON_PLATFORMS:
             return toga.Icon(path)
         image = toga.Image(path)
         if tint:
             detailed_list.tint_icon(image)
-        return image
+        return ImageIcon(image)
 
     def web_icon_cache(self) -> Path:
         """Where web apps' icons are kept, converted for the list (#150)."""
