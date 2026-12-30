@@ -39,12 +39,14 @@ class BackupsSection:
         tell: Tell,
         on_change: Callable[[], None] = lambda: None,
         now: Callable[[], datetime] = datetime.now,
+        prune: Callable[[Path], None] = lambda item: None,
     ) -> None:
         self.item = item
         self.ask = ask
         self.tell = tell
         self.on_change = on_change
         self.now = now
+        self.prune = prune  # applies Setup's limits after a new backup
         self.found: list[versions.Backup] = []
         self.list = toga.DetailedList(
             primary_action="Delete",
@@ -118,6 +120,7 @@ class BackupsSection:
         except (OSError, ValueError) as error:
             await self.tell("Restore", f"Couldn't restore: {error}")
             return
+        self.prune(self.item)
         self.refresh()
         self.on_change()
         await self.tell("Restore", f"Restored {self.item.name}.")

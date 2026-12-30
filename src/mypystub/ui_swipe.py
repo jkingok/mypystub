@@ -21,12 +21,13 @@ from .pages import html_page, readme_html, without_title
 from .run_backups import BackupsSection
 from .run_settings import Layer, RunSettings, quick_start_name
 from .run_with import RunWithForm
+from .ui_backup_limits import BackupLimitsMixin
 from .ui_helpers import open_share_sheet
 from .ui_rowsettings import RowSettingsMixin
 from .ui_workdir import WorkdirPickerMixin
 
 
-class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin):
+class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin, BackupLimitsMixin):
     """Swipe left for Info, swipe right for Setup."""
 
     def __init__(self, host_app: toga.App, on_done: Callable[[Any], None]) -> None:
@@ -275,6 +276,7 @@ class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin):
                     ask=self.ask,
                     tell=self.tell,
                     on_change=lambda: self.reload_menu(self.script_list),
+                    prune=self.prune_backups,
                 ).content
 
         form = RunWithForm(

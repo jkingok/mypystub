@@ -38,13 +38,13 @@ from .info_pages import escape
 from .pages import without_title
 from .run_settings import quick_start_name
 from .run_with import RunWithForm
-from .ui_base import PrototypeBase
+from .ui_backup_limits import BackupLimitsMixin
 from .ui_helpers import (
     open_share_sheet,
 )
 
 
-class SetupMixin(PrototypeBase):
+class SetupMixin(BackupLimitsMixin):
     """The Setup tab and the pages it opens."""
 
     def __init__(self, host_app: toga.App, on_done: Callable[[Any], None]) -> None:
@@ -617,6 +617,8 @@ class SetupMixin(PrototypeBase):
             ),
             heading("Maintenance"),
             *(self.setup_menu_button(page) for page in self.SETUP_PAGES),
+            heading("Backup versions"),
+            *self.backup_limit_rows(),
             heading("App"),
             self.menu_entry(
                 self.iconed(
@@ -843,6 +845,7 @@ class SetupMixin(PrototypeBase):
             return
         if done.config:
             self.settings.config_doc = self.settings._load()
+        await self.prune_all_backups()
         self.reload_menu(self.script_list)
         await self.info(restored_message(done), "Restored")
 

@@ -19,7 +19,7 @@ done for settings; only the code or project is backed up and restored.
 
 Pasting exactly what is already there (the same content hash, for folders too)
 changes nothing. The launcher's Setup lists the backups, with Restore and
-Delete.
+Delete, and can limit how many are kept (see :mod:`backup_limits`).
 
 Kept free of Toga imports so it can be unit tested on desktop.
 """

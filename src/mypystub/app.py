@@ -192,6 +192,8 @@ class MyApp(toga.App):
                         p.start_session(allow_resume=tab == "List", ask=not shared)
                     )
                 )
+            if fresh:  # backup versions that got too old since the last launch
+                app.loop.call_soon(lambda: app.loop.create_task(p.prune_all_backups()))
             # Previews what's shared to the app (and anything already waiting)
             app.loop.call_soon(p.listen_for_shared)
         except Exception as e:  # noqa: BLE001

@@ -123,9 +123,19 @@ def selections(widgets: list[toga.Widget]) -> list[toga.Selection]:
     return found
 
 
+def theme_choices(proto: ui.Prototype) -> list[toga.Selection]:
+    """The theme's Selections in Setup, which has others (Backup versions)."""
+    labels = list(android_theme.LABELS.values())
+    return [
+        choice
+        for choice in selections(proto.setup_sections())
+        if [row.value for row in choice.items] == labels
+    ]
+
+
 def test_setup_has_no_theme_off_android(proto: ui.Prototype) -> None:
     assert proto.theme_rows() == []
-    assert selections(proto.setup_sections()) == []
+    assert theme_choices(proto) == []
 
 
 def test_setup_shows_and_changes_the_theme(
@@ -135,7 +145,7 @@ def test_setup_shows_and_changes_the_theme(
     assert theme is not None
     [row] = proto.theme_rows()
     assert isinstance(row, LabelledSelection)  # "Theme: [choice]", as elsewhere
-    [choice] = selections(proto.setup_sections())
+    [choice] = theme_choices(proto)
     assert [row.value for row in choice.items] == list(android_theme.LABELS.values())
     assert choice.value == android_theme.LABELS["light"]
     assert theme.calls == []  # showing it changes nothing

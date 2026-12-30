@@ -133,6 +133,22 @@ class Settings:
         self.config_doc[name] = value
         self._save()
 
+    def get_limit(self, name: str) -> int | None:
+        """A whole number of 1 or more in launcher.toml; None means no limit."""
+        value = self.get_table_value(name)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            return None
+        return value
+
+    def set_limit(self, name: str, value: int | None) -> None:
+        """Save a limit, or remove it when `value` is None."""
+        self.config_doc = self._load()
+        if value is not None:
+            self.config_doc[name] = value
+        elif name in self.config_doc:
+            del self.config_doc[name]
+        self._save()
+
     def get_quick_start(self) -> str | None:
         """The row key offered to run at launch, or None if none is set."""
         self.config_doc = self._load()  # allow on disk changes

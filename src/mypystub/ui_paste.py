@@ -27,7 +27,7 @@ from togax_jkingok import clipboard, incoming
 
 from . import archive_preview, info_pages, paste_import, prompts, text_kinds
 from .errors import guarded
-from .ui_base import PrototypeBase
+from .ui_backup_limits import BackupLimitsMixin
 
 SHARED_TITLE = "Shared to MyPyStub"
 BUSY_MESSAGE = (
@@ -50,7 +50,7 @@ def item_name(item: incoming.Received) -> str:
     return "Some text" if isinstance(item, clipboard.Text) else item.path.name
 
 
-class PasteMixin(PrototypeBase):
+class PasteMixin(BackupLimitsMixin):
     """Paste a copied file, archive or script into the folder being browsed."""
 
     def __init__(self, host_app: toga.App, on_done: Callable[[Any], None]) -> None:
@@ -334,6 +334,8 @@ class PasteMixin(PrototypeBase):
             await self.error(f"Couldn't {verb}: {error}", self.import_title())
             return
         if added is not None:
+            if added.previous is not None:
+                self.prune_backups(added.path)
             self.reload_menu(self.script_list)
             await self.info(self.pasted_message(added), self.import_title(done=True))
 
