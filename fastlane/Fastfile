@@ -16,6 +16,7 @@ update_fastlane
 require 'json'
 require 'tmpdir'
 require_relative 'app_config'
+require_relative 'devices'
 
 # Fetch app_identifier from Appfile
 def bundle_id
@@ -27,7 +28,8 @@ def ipa_name
 end
 
 # The physical iPhone or iPad to install on: the `device` option, IOS_DEVICE, or
-# the first paired one devicectl can reach (by cable or over the network)
+# the best paired one devicectl can reach, by cable or over the network
+# (Devices.pick: an iPhone if there is one, never an Apple TV)
 def ios_device(options)
   chosen = options[:device] || ENV["IOS_DEVICE"]
   return chosen unless chosen.to_s.empty?
@@ -35,11 +37,8 @@ def ios_device(options)
   json = File.join(Dir.tmpdir, "mypystub-devices.json")
   sh("xcrun", "devicectl", "list", "devices", "--json-output", json, log: false)
   devices = JSON.parse(File.read(json, encoding: "UTF-8")).dig("result", "devices") || []
-  device = devices.find do |d|
-    d.dig("hardwareProperties", "reality") == "physical" &&
-      d.dig("connectionProperties", "pairingState") == "paired"
-  end
-  UI.user_error!("No paired iPhone or iPad: connect one and trust this Mac, or pair it in Xcode (Window › Devices and Simulators)") unless device
+  device = Devices.pick(devices)
+  UI.user_error!("No paired iPhone or iPad in reach: unlock one nearby, connect one and trust this Mac, or pair it in Xcode (Window › Devices and Simulators)") unless device
   UI.message("Installing on #{device.dig('deviceProperties', 'name')}")
   device.dig("hardwareProperties", "udid")
 end
