@@ -19,10 +19,10 @@ from togax_jkingok import clipboard
 from . import ai_prompt, folders, new_items, skills_folder
 from .errors import guarded
 from .ui_helpers import open_share_sheet
-from .ui_paste import PasteMixin
+from .ui_internet import InternetMixin
 
 
-class ActionsMixin(PasteMixin):
+class ActionsMixin(InternetMixin):
     """Buttons that add to the folder the list is showing."""
 
     def __init__(self, host_app: toga.App, on_done: Callable[[Any], None]) -> None:
@@ -134,6 +134,11 @@ class ActionsMixin(PasteMixin):
                             toga.Button(
                                 "From AI", on_press=self.handle_new_from_ai, flex=1
                             ),
+                            toga.Button(
+                                "From Internet",
+                                on_press=self.handle_new_from_internet,
+                                flex=1,
+                            ),
                         ],
                     ),
                 ],
@@ -195,6 +200,22 @@ class ActionsMixin(PasteMixin):
             ),
             on_back=self.cancel_new,
         )
+
+    @guarded
+    def handle_new_from_internet(
+        self, widget: toga.Widget | None = None, **kwargs: Any
+    ) -> None:
+        """Add a project or script from a URL (see :mod:`ui_internet`)."""
+        self.open_internet(
+            name=str(self.new_name.value) if self.new_name is not None else ""
+        )
+
+    def close_new_screens(self) -> None:
+        """Close From Internet, and the New screen it was opened from."""
+        super().close_new_screens()
+        if self.new_name is not None:
+            self.new_name = None
+            self.pop_screen()
 
     def chosen_skill(self) -> skills_folder.Skill:
         """The skill the From AI screen's Selection shows."""
@@ -377,6 +398,9 @@ class ActionsMixin(PasteMixin):
         except OSError as error:
             await self.error(f"Couldn't create it: {error}", "New")
             return
+        # Not whatever was followed here before, if that was deleted in Files
+        if (old := self.followed(made)) is not None and old.path == made.resolve():
+            self.origin_store().forget(old.key)
         self.new_name = None
         self.new_details = {}
         self.pop_screen()  # the details

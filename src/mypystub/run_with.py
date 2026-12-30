@@ -106,6 +106,7 @@ class RunWithForm:
         on_show_inherited: Callable[[bool], None] | None = None,
         on_share: Callable[[], None] | None = None,
         backups: toga.Widget | None = None,
+        origin: toga.Widget | None = None,
         workdir: str | None = None,
         inherited_workdir: tuple[str, str] | None = None,
         pick_workdir: Callable[[str | None], Awaitable[tuple[bool, str | None]]]
@@ -129,7 +130,8 @@ class RunWithForm:
         no heading of their own: for a screen whose title already names its
         one section (Setup's Environment).
         `backups`, if given, is the backup versions section (see
-        :mod:`run_backups`), put above the buttons. `pick_workdir`, if given,
+        :mod:`run_backups`), put above the buttons, after `origin`, where it
+        came from (see :mod:`run_origin`). `pick_workdir`, if given,
         adds the Working folder section (#308): `workdir` is this thing's own
         choice (None: inherited), `inherited_workdir` the choice it would
         inherit and where from, and `pick_workdir(current)` asks for a new one,
@@ -165,8 +167,9 @@ class RunWithForm:
         self.inherited_icon = inherited_icon
         # With only the environment's list to show, it fills the screen
         # instead of sitting, sized to a few rows, in a scrolling column
-        self.fill = args is None and backups is None
+        self.fill = args is None and backups is None and origin is None
         self.on_share = on_share
+        self.origin = origin
         self.backups = backups  # the backup versions section, if there are any to show
         self.workdir = workdir
         self.inherited_workdir = inherited_workdir
@@ -285,6 +288,8 @@ class RunWithForm:
                     )
                 ],
             )
+        if self.origin is not None:
+            children.append(self.origin)
         if self.backups is not None:
             children.append(self.backups)
         if self.fill:

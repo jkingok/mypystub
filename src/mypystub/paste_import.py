@@ -24,6 +24,9 @@ from . import versions
 # Unpacked on request. A .pyz is a program that runs as it is, so it isn't here.
 ARCHIVE_SUFFIXES = (".zip", ".tar", ".tar.gz", ".tgz")
 
+# What reading a damaged, or unsafe, archive can raise
+ARCHIVE_ERRORS = (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile)
+
 # Entries archives made on a Mac carry that are never the user's content
 JUNK_NAMES = frozenset({"__MACOSX", ".DS_Store"})
 

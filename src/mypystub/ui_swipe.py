@@ -19,15 +19,15 @@ from . import (
 from .errors import guarded
 from .pages import html_page, readme_html, without_title
 from .run_backups import BackupsSection
+from .run_origin import OriginSection
 from .run_settings import Layer, RunSettings, quick_start_name
 from .run_with import RunWithForm
-from .ui_backup_limits import BackupLimitsMixin
 from .ui_helpers import open_share_sheet
-from .ui_rowsettings import RowSettingsMixin
+from .ui_updates import UpdatesMixin
 from .ui_workdir import WorkdirPickerMixin
 
 
-class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin, BackupLimitsMixin):
+class SwipeMixin(WorkdirPickerMixin, UpdatesMixin):
     """Swipe left for Info, swipe right for Setup."""
 
     def __init__(self, host_app: toga.App, on_done: Callable[[Any], None]) -> None:
@@ -172,6 +172,7 @@ class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin, BackupLimitsMixin):
             inherited=self.inherited_layers(row),
             note=f"Everything in {title} inherits these.",
             inherited_workdir=self.inherited_workdir(row),
+            origin=self.origin_section(row),
         )
 
     def container_setup(
@@ -182,6 +183,7 @@ class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin, BackupLimitsMixin):
         inherited: list[Layer],
         note: str,
         inherited_workdir: tuple[str, str],
+        origin: OriginSection | None = None,
     ) -> RunWithForm:
         """The Setup page for a category or folder: variables and working folder.
 
@@ -209,6 +211,7 @@ class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin, BackupLimitsMixin):
             inherited_icon=self.inherited_icon,
             workdir=saved.workdir,
             inherited_workdir=inherited_workdir,
+            origin=None if origin is None else origin.section,
             pick_workdir=self.pick_workdir,
         )
         form.open()
@@ -267,6 +270,7 @@ class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin, BackupLimitsMixin):
         def start_share() -> None:
             asyncio.ensure_future(self.share_row(row))
 
+        origin = self.origin_section(row)
         backups = None
         if row_info.row_type(row) in ("script", "project", "zipapp"):
             item = self.row_path(row)
@@ -298,6 +302,7 @@ class SwipeMixin(WorkdirPickerMixin, RowSettingsMixin, BackupLimitsMixin):
             inherited_icon=self.inherited_icon,
             on_share=start_share if share_items.share_available() else None,
             backups=backups,
+            origin=None if origin is None else origin.section,
             workdir=saved.workdir,
             inherited_workdir=self.inherited_workdir(row),
             pick_workdir=self.pick_workdir,

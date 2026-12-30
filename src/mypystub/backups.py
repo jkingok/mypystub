@@ -6,7 +6,7 @@ A backup holds what can't be made again:
   without hidden files, ``__pycache__`` or the ``backups`` folders of earlier
   versions (#182);
 - ``config/``: the app's settings (``launcher.toml``: Setup, aliases, run
-  settings);
+  settings), and where things from the internet came from (``origins.json``);
 - ``manifest.json`` at the root, which marks it as a MyPyStub backup and says
   what's in it.
 
@@ -31,13 +31,16 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import paste_import, versions
+from . import origins, paste_import, versions
 
 MANIFEST = "manifest.json"
 FORMAT = "mypystub-backup"
 FORMAT_VERSION = 1
 DOCUMENTS, CONFIG = "documents", "config"
-CONFIG_FILES = ("launcher.toml",)  # what Restore puts back from config/
+CONFIG_FILES = (
+    "launcher.toml",
+    origins.STORE_NAME,
+)  # what Restore puts back from config/
 SKIPPED_NAMES = frozenset({"__pycache__", versions.BACKUPS})
 
 

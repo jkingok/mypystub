@@ -30,12 +30,13 @@ from .run_status import (  # also re-exported for callers and tests
 )
 from .ui_base import RUNNING
 from .ui_native import NativeMixin
+from .ui_updates import UpdatesMixin
 from .ui_web import WebMixin
 
 log = logging.getLogger(__name__)
 
 
-class RunMixin(NativeMixin, WebMixin):
+class RunMixin(UpdatesMixin, NativeMixin, WebMixin):
     """Running a prototype and noticing when its run ends."""
 
     def __init__(self, host_app: toga.App, on_done: Callable[[Any], None]) -> None:
@@ -46,6 +47,7 @@ class RunMixin(NativeMixin, WebMixin):
         # A run is in progress from run_row until end_script (#301): one at a
         # time, since runs share the process's streams, hooks and Script tab
         self.running = False
+        self.opening_web = False  # a web app is being checked for an update
         self.script_list.on_select = self.handle_row_selection
 
     def end_script(self, run_id: int | None = None, status: str = FINISHED) -> None:
@@ -238,7 +240,15 @@ class RunMixin(NativeMixin, WebMixin):
             return
 
         if row_info.row_type(selected_row) == "web":
-            self.open_web_app(selected_row)
+            # Something from the internet may have a newer version
+            if self.opening_web:
+                return  # tapped again while it looks
+            self.opening_web = True
+            try:
+                if web_row := await self.offer_update(selected_row, show=False):
+                    self.open_web_app(web_row)
+            finally:
+                self.opening_web = False
             return
 
         # The pinned README row (#399) opens it, as Info does
@@ -299,6 +309,16 @@ class RunMixin(NativeMixin, WebMixin):
 
     async def _run_row(self, selected_row: Any) -> None:
         """run_row's work, once it's clear nothing else is running."""
+        run_id = self.run_id
+        self.run_title = str(getattr(selected_row, "title", "script"))
+        # Something from the internet may have a newer version
+        updated = await self.offer_update(selected_row)
+        if run_id != self.run_id:
+            return  # given up on meanwhile, for another run
+        if updated is None:
+            self.end_script(status=STOPPED)
+            return
+        selected_row = updated
         settings, env = self.run_settings_for(selected_row)
 
         # 1. Read the parsed dependency requirements array
