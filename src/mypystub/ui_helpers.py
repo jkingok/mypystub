@@ -65,3 +65,28 @@ def open_share_sheet(w: toga.Widget, file_path: Path) -> bool:
 
     window = w.window or (w.app.main_window if w.app else None)
     return share.share_file(file_path, window, android_uri=android_uri)
+
+
+# Space each side of a symbol, in place of Android's 24 (in dp)
+SYMBOL_PADDING = 8
+
+
+def narrow_buttons(row: toga.Box) -> toga.Box:
+    """Let a row of symbol buttons fit a phone; returns the row.
+
+    Android's buttons are at least 88 dp wide, so five of them are wider than
+    a phone and the last goes off its edge. Without that minimum, `flex` shares
+    out the width there is. Elsewhere buttons are already as narrow as their
+    text.
+    """
+    if sys.platform != "android":
+        return row
+    for button in row.children:
+        native = button._impl.native
+        native.setMinWidth(0)  # the text's minimum, and then the view's
+        native.setMinimumWidth(0)
+        density = native.getResources().getDisplayMetrics().density
+        side = round(SYMBOL_PADDING * density)
+        native.setPadding(side, native.getPaddingTop(), side, native.getPaddingBottom())
+        button.refresh()  # measured again, now that it can be narrower
+    return row

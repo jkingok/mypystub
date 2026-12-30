@@ -111,6 +111,7 @@ def test_the_logs_tab_has_reload_and_a_jump_button(proto: ui.Prototype) -> None:
     assert [b.text for b in found] == [
         ui.LOG_RELOAD,
         ui.LOG_BOTTOM,
+        ui.LOG_COPY,
         ui.LOG_SHARE,
         ui.LOG_CLEAR,
     ]

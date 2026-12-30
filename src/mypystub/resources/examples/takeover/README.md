@@ -25,6 +25,7 @@ Your script shares the launcher's Toga. The launcher registers its own versions 
 | `DetailedList` | macOS | A right-click shows the row's actions without selecting it, so it doesn't also call `on_select` (as Toga's own Android and iOS lists do). Icons the launcher marks are drawn in the row's text colour (yours keep their colours). | `togax_jkingok/_cocoa_detailedlist.py` |
 | `App` | Android | Android's Back gesture or button goes to `togax_jkingok.back`, which the launcher (and `takeover_better_back.py`) use to go back a screen. Back with nothing to go back to behaves as usual. What other apps share goes to `togax_jkingok.incoming`, which the launcher previews. | `togax_jkingok/_android_app.py` |
 | `MainWindow` | iOS | The window is made for the app's scene, and URLs or files sent to the app are passed on. | `togax_jkingok/_ios_scene_window.py` |
+| `MultilineTextInput` | Android | `scroll_to_bottom` and `scroll_to_top` always scroll. Toga's own do nothing if the cursor is already there, even when the text has been dragged away from it. | `mypystub/text_scroll.py` |
 
 Everything else is Toga's own.
 

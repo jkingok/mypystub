@@ -51,7 +51,7 @@ Everything the script writes to standard output (`print()`, `sys.stdout`) appear
 
 ## Logs
 
-This is the Python log messages especially from the startup. You can see a lot of errors from in here, though you may need to click Reload first. The Logs tab reloads and goes to the newest line each time you open it; **↻** reloads it again later, and **⤓** jumps to the newest line from wherever you've scrolled to. **⇪** shares a copy of the log as a text file, to send with a bug report: the share sheet on a phone or tablet, the share menu on a Mac, and the log's folder on other computers.
+This is the Python log messages especially from the startup. You can see a lot of errors from in here, though you may need to click Reload first. The Logs tab reloads and goes to the newest line each time you open it; **↻** reloads it again later, and **⤓** jumps to the newest line from wherever you've scrolled to. **⧉** copies the whole log to the clipboard, ready to paste into a message or an AI chat. **⇪** shares a copy of the log as a text file, to send with a bug report: the share sheet on a phone or tablet, the share menu on a Mac, and the log's folder on other computers.
 
 The log is emptied each time the app starts, so it can't grow without limit. Turn on **Preserve Logs** in the Setup tab to keep it between launches; **⌫**, beside ↻ and ⤓ on this tab, empties the log whenever you like (it asks first), whichever way that switch is set. It doesn't need a restart.
 

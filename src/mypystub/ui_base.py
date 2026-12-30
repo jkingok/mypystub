@@ -24,6 +24,7 @@ from . import (
     row_info,
     runner,
     scan,
+    text_scroll,
     ui_console,
     web_meta,
 )
@@ -182,6 +183,7 @@ class PrototypeBase:
         # makes its first list or tabs (each does nothing off its platform)
         detailed_list.use_detailed_list()  # macOS right-click; tinted icons
         tabs.use_sized_tabs()  # iOS tabs laid out once UIKit sizes them
+        text_scroll.use_text_scroll()  # Android: scroll_to_bottom always does
         self.script_list = toga.DetailedList(
             on_refresh=self.reload_menu,
             primary_action="Info",

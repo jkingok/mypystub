@@ -14,6 +14,7 @@ from toga.style import Pack
 from togax_jkingok import (
     LabelledSelection,
     SafeColumn,
+    clipboard,
     refresh_on_new_width,
     relayout,
     relayout_on_resize,
@@ -27,6 +28,7 @@ from . import (
     maintenance,
     resume,
     share_items,
+    text_scroll,
 )
 from .errors import guarded
 from .pages import help_html
@@ -35,6 +37,7 @@ from .ui_actions import ActionsMixin
 from .ui_back import BackMixin
 from .ui_helpers import (
     create_source_zip,
+    narrow_buttons,
     open_share_sheet,
 )
 from .ui_resume import ResumeMixin
@@ -46,8 +49,8 @@ log = logging.getLogger(__name__)
 
 # The Logs tab's buttons: monochrome symbols, like the Setup toolbars, so the
 # row looks quiet (Help says what each does). Reload, jump to the newest line,
-# share the log, and clear it
-LOG_RELOAD, LOG_BOTTOM, LOG_SHARE, LOG_CLEAR = "↻", "⤓", "⇪", "⌫"
+# copy the log, share it, and clear it
+LOG_RELOAD, LOG_BOTTOM, LOG_COPY, LOG_SHARE, LOG_CLEAR = "↻", "⤓", "⧉", "⇪", "⌫"
 # What a shared copy of the log is called: a .txt opens anywhere
 LOG_SHARE_NAME = "MyPyStub log {stamp}.txt"
 # Symbols are small at the default size (as run_with.SYMBOL_SIZE)
@@ -95,12 +98,37 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
         if log_path:
             self.log_text.value = log_path.read_text()
             # The new text isn't laid out yet: scroll once it is
-            self.app.loop.call_soon(self.log_text.scroll_to_bottom)
+            self.app.loop.call_soon(text_scroll.go_to_bottom, self.log_text)
 
     @guarded
     def jump_to_log_bottom(self, widget: toga.Widget, **kwargs: Any) -> None:
         """Go to the newest line of the log from wherever it is scrolled to."""
-        self.log_text.scroll_to_bottom()
+        text_scroll.go_to_bottom(self.log_text)
+
+    @guarded
+    async def handle_log_copy(self, widget: toga.Widget, **kwargs: Any) -> None:
+        """Copy the whole log as it is now, not just what the tab last loaded."""
+        redirector = logfile.current()
+        if redirector is None:
+            await self.info("There is no log file in this run to copy.", "Copy Log")
+            return
+        redirector.flush()
+        text = redirector.path.read_text(encoding="utf-8", errors="replace")
+        if not text:
+            await self.info("The log is empty.", "Copy Log")
+            return
+        try:
+            copied = clipboard.write_text(text)
+        except Exception as error:  # noqa: BLE001  (Android: too big for it)
+            log.warning(f"The log ({len(text)} characters) wasn't copied: {error}")
+            copied = False
+        if copied:
+            await self.info("The log is on the clipboard.", "Copy Log")
+        else:
+            await self.error(
+                f"Couldn't copy the log. Use {LOG_SHARE} to share it as a file.",
+                "Copy Log",
+            )
 
     @guarded
     async def handle_log_share(self, widget: toga.Widget, **kwargs: Any) -> None:
@@ -381,33 +409,41 @@ class Prototype(RunMixin, SwipeMixin, ActionsMixin, ResumeMixin, SetupMixin, Bac
                     SafeColumn(
                         children=[
                             self.log_text,
-                            toga.Row(
-                                children=[
-                                    toga.Button(
-                                        LOG_RELOAD,
-                                        on_press=self.reload_logs,
-                                        flex=1,
-                                        font_size=SYMBOL_SIZE,
-                                    ),
-                                    toga.Button(
-                                        LOG_BOTTOM,
-                                        on_press=self.jump_to_log_bottom,
-                                        flex=1,
-                                        font_size=SYMBOL_SIZE,
-                                    ),
-                                    toga.Button(
-                                        LOG_SHARE,
-                                        on_press=self.handle_log_share,
-                                        flex=1,
-                                        font_size=SYMBOL_SIZE,
-                                    ),
-                                    toga.Button(
-                                        LOG_CLEAR,
-                                        on_press=self.handle_clear_now,
-                                        flex=1,
-                                        font_size=SYMBOL_SIZE,
-                                    ),
-                                ]
+                            narrow_buttons(
+                                toga.Row(
+                                    children=[
+                                        toga.Button(
+                                            LOG_RELOAD,
+                                            on_press=self.reload_logs,
+                                            flex=1,
+                                            font_size=SYMBOL_SIZE,
+                                        ),
+                                        toga.Button(
+                                            LOG_BOTTOM,
+                                            on_press=self.jump_to_log_bottom,
+                                            flex=1,
+                                            font_size=SYMBOL_SIZE,
+                                        ),
+                                        toga.Button(
+                                            LOG_COPY,
+                                            on_press=self.handle_log_copy,
+                                            flex=1,
+                                            font_size=SYMBOL_SIZE,
+                                        ),
+                                        toga.Button(
+                                            LOG_SHARE,
+                                            on_press=self.handle_log_share,
+                                            flex=1,
+                                            font_size=SYMBOL_SIZE,
+                                        ),
+                                        toga.Button(
+                                            LOG_CLEAR,
+                                            on_press=self.handle_clear_now,
+                                            flex=1,
+                                            font_size=SYMBOL_SIZE,
+                                        ),
+                                    ]
+                                )
                             ),
                         ],
                     ),
