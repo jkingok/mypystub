@@ -788,8 +788,8 @@ dependencies = [
 
 [[package]]
 name = "toga-core"
-version = "0.6.1.dev19+g58fde0ac5"
-source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=core&rev=claude%2Fproject-thread-uixfl1#58fde0ac542cfc89a31bec1fafbc1f4a36318c76" }
+version = "0.6.1.dev26+g256c6d07b"
+source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=core&rev=claude%2Fproject-thread-uixfl1#256c6d07b5c18bf27c4f689330826dffedd52a82" }
 dependencies = [
     { name = "travertino" },
     { name = "typing-extensions" },
@@ -797,8 +797,8 @@ dependencies = [
 
 [[package]]
 name = "toga-dummy"
-version = "0.6.1.dev19+g58fde0ac5"
-source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=dummy&rev=claude%2Fproject-thread-uixfl1#58fde0ac542cfc89a31bec1fafbc1f4a36318c76" }
+version = "0.6.1.dev26+g256c6d07b"
+source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=dummy&rev=claude%2Fproject-thread-uixfl1#256c6d07b5c18bf27c4f689330826dffedd52a82" }
 dependencies = [
     { name = "pillow" },
     { name = "pytest" },
@@ -824,8 +824,8 @@ wheels = [
 
 [[package]]
 name = "travertino"
-version = "0.6.1.dev19+g58fde0ac5"
-source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=travertino&rev=claude%2Fproject-thread-uixfl1#58fde0ac542cfc89a31bec1fafbc1f4a36318c76" }
+version = "0.6.1.dev26+g256c6d07b"
+source = { git = "https://github.com/jkingok/beeware-toga.git?subdirectory=travertino&rev=claude%2Fproject-thread-uixfl1#256c6d07b5c18bf27c4f689330826dffedd52a82" }
 
 [[package]]
 name = "truststore"
